@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f6f7ed">
+    <meta name="description" content="שיעורי מדע קצרים, פעילויות ותרגול עצמי לילדי כיתות ד׳ ו-ו׳">
+    <title>ניצוץ — לומדים מדע</title>
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script src="data/lessons.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="ניצוץ — עמוד הבית">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <span>ניצוץ<span class="brand-subtitle">מעבדת המדע שלנו</span></span>
+        </a>
+        <div class="topbar-note"><span class="status-dot"></span> לומדים, מגלים, מנסים</div>
+      </header>
+
+      <main id="app" aria-live="polite">
+        <div class="loading-state">מכינים את המעבדה...</div>
+      </main>
+
+      <footer class="site-footer">
+        <span>נבנה בסקרנות ובאהבה למדע</span>
+        <span>הלמידה נשמרת במכשיר הזה בלבד</span>
+        <span id="storage-notice" role="status" aria-live="polite"></span>
+      </footer>
+    </div>
+  </body>
+</html>
