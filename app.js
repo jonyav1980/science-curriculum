@@ -117,14 +117,33 @@
     }).length;
   }
 
+  function svgIcon(name) {
+    const paths = {
+      flask: '<path d="M18 5h12M21 5v13L11 35a5 5 0 0 0 4 8h18a5 5 0 0 0 4-8L27 18V5"/><path d="M16 31h16"/>',
+      body: '<path d="M24 7v11m0 0c-4-7-11-5-11 2v10c0 6 4 10 11 10m0-22c4-7 11-5 11 2v10c0 6-4 10-11 10"/><path d="M18 24h-5m22 0h-5"/>',
+      light: '<circle cx="24" cy="23" r="10"/><path d="M20 33v4h8v-4m-7 8h6M24 3v5M7 23h5m24 0h5M12 11l4 4m16 0 4-4M12 35l4-4m16 0 4 4"/>',
+      leaf: '<path d="M39 7C21 7 9 14 9 28a12 12 0 0 0 12 12C35 40 41 27 39 7Z"/><path d="M11 38 32 16"/>',
+      bolt: '<path d="M28 4 11 27h12l-3 17 17-25H25l3-15Z"/>',
+      water: '<path d="M24 5C19 14 11 22 11 30a13 13 0 0 0 26 0C37 22 29 14 24 5Z"/><path d="M18 31a6 6 0 0 0 6 6"/>',
+      search: '<circle cx="21" cy="21" r="12"/><path d="m30 30 10 10"/>',
+      cube: '<path d="m24 5 17 9v20l-17 9-17-9V14l17-9Z"/><path d="m7 14 17 9 17-9M24 23v20"/>',
+      bubbles: '<circle cx="19" cy="27" r="10"/><circle cx="32" cy="16" r="6"/><circle cx="35" cy="34" r="4"/>',
+      ruler: '<path d="M7 15 15 7l27 27-8 8L7 15Z"/><path d="m13 13 5 5m0-10 5 5m0 5 5 5m0-10 5 5m0 5 5 5"/>',
+      speaker: '<path d="M7 19h8l11-9v28l-11-9H7V19Z"/><path d="M32 18a9 9 0 0 1 0 12m4-17a15 15 0 0 1 0 22"/>',
+      stop: '<rect x="13" y="13" width="22" height="22" rx="3"/>'
+    };
+    return '<svg class="line-icon" viewBox="0 0 48 48" aria-hidden="true" focusable="false">' +
+      paths[name] + '</svg>';
+  }
+
   function unitIcon(unit) {
-    if (/חומר|מדידה/.test(unit)) return "🧪";
-    if (/גוף|בריאות|נשימה|דם/.test(unit)) return "🫁";
-    if (/אור|קול|חוש/.test(unit)) return "🌈";
-    if (/סביבה|חיים|בעלי חיים|צמח/.test(unit)) return "🌱";
-    if (/אנרגיה|חשמל/.test(unit)) return "⚡";
-    if (/מים|מחזור/.test(unit)) return "💧";
-    return "🔎";
+    if (/חומר|מדידה/.test(unit)) return "flask";
+    if (/גוף|בריאות|נשימה|דם/.test(unit)) return "body";
+    if (/אור|קול|חוש/.test(unit)) return "light";
+    if (/סביבה|חיים|בעלי חיים|צמח/.test(unit)) return "leaf";
+    if (/אנרגיה|חשמל/.test(unit)) return "bolt";
+    if (/מים|מחזור/.test(unit)) return "water";
+    return "search";
   }
 
   function renderUnitTiles(gradeLessons) {
@@ -142,7 +161,7 @@
         return '<button class="unit-tile' + (done ? ' is-completed' : '') +
           (active ? ' is-selected' : '') + '" type="button" data-unit="' + escapeHtml(group.name) +
           '" style="--tile-color:' + palette[index % palette.length] + '" aria-pressed="' + active + '">' +
-          '<span class="unit-tile-icon" aria-hidden="true">' + unitIcon(group.name) + '</span>' +
+          '<span class="unit-tile-icon">' + svgIcon(unitIcon(group.name)) + '</span>' +
           '<span class="unit-tile-title">' + escapeHtml(group.name) + '</span>' +
           '<span class="unit-tile-count">' + completedLessons + ' מתוך ' + group.lessons.length + ' שיעורים</span>' +
           '<span class="unit-tile-status">' + (done ? '✓ הושלמה' : 'עוד לא הושלמה') + '</span>' +
@@ -385,7 +404,8 @@
   function renderStudy(lesson, result) {
     return '<div class="explanation-header"><div><span class="section-kicker">לומדים צעד אחר צעד</span>' +
       '<h3>בואו נגלה: ' + escapeHtml(lesson.title) + '</h3></div>' +
-      '<div class="read-aloud-controls"><button class="secondary-button read-aloud-button" type="button" data-read-aloud>🔊 הקראה בקול</button>' +
+      '<div class="read-aloud-controls"><button class="secondary-button read-aloud-button" type="button" data-read-aloud>' +
+      readAloudButtonContent(false) + '</button>' +
       '<span id="read-aloud-status" class="read-aloud-status" aria-live="polite"></span></div></div>' +
       '<section class="student-explanation" aria-label="הסבר לתלמידים">' +
         lesson.studentExplanation.map(function (paragraph) {
@@ -396,7 +416,7 @@
         escapeHtml(lesson.learningActivity) + '</p></aside>' : '') +
       renderVocabulary(lesson) +
       (lesson.guidingQuestions && lesson.guidingQuestions.length ?
-        '<section class="content-card guiding-questions"><h3>💬 שאלות לשיחה עם הורה או מורה</h3><ul>' +
+        '<section class="content-card guiding-questions"><h3>שאלות לשיחה עם הורה או מורה</h3><ul>' +
           lesson.guidingQuestions.map(function (question) {
             return '<li>' + escapeHtml(question) + '</li>';
           }).join("") + '</ul></section>' : '') +
@@ -445,7 +465,7 @@
   function renderVocabulary(lesson) {
     const vocabulary = vocabularyForLesson(lesson);
     if (!vocabulary.length) return "";
-    return '<section class="content-card vocabulary-card"><h3>📘 מילים שכדאי להכיר</h3><dl>' +
+    return '<section class="content-card vocabulary-card"><h3>מילים שכדאי להכיר</h3><dl>' +
       vocabulary.map(function (item) {
         return '<div class="vocabulary-item"><dt>' + escapeHtml(item.term) + '</dt><dd>' +
           escapeHtml(item.definition) + '</dd></div>';
@@ -481,10 +501,10 @@
           '" data-item-name="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</button>';
       }).join("") + '</div>' +
       '<div class="sorting-crates">' +
-        '<button class="sorting-crate solid-crate" type="button" data-sort-crate="solid"><span>🪵</span><strong>מוצק</strong></button>' +
-        '<button class="sorting-crate liquid-crate" type="button" data-sort-crate="liquid"><span>💧</span><strong>נוזל</strong></button>' +
-        '<button class="sorting-crate gas-crate" type="button" data-sort-crate="gas"><span>🎈</span><strong>גז</strong></button>' +
-        '<button class="sorting-crate unit-crate" type="button" data-sort-crate="unit"><span>📏</span><strong>יחידות מדידה</strong></button>' +
+        '<button class="sorting-crate solid-crate" type="button" data-sort-crate="solid"><span>' + svgIcon("cube") + '</span><strong>מוצק</strong></button>' +
+        '<button class="sorting-crate liquid-crate" type="button" data-sort-crate="liquid"><span>' + svgIcon("water") + '</span><strong>נוזל</strong></button>' +
+        '<button class="sorting-crate gas-crate" type="button" data-sort-crate="gas"><span>' + svgIcon("bubbles") + '</span><strong>גז</strong></button>' +
+        '<button class="sorting-crate unit-crate" type="button" data-sort-crate="unit"><span>' + svgIcon("ruler") + '</span><strong>יחידות מדידה</strong></button>' +
       '</div><p class="game-status" data-game-status aria-live="polite">מיינו את כל 9 הפריטים.</p></div>';
   }
 
@@ -545,7 +565,7 @@
       '<ul>' + summary.map(function (point) {
         return '<li>' + escapeHtml(point) + '</li>';
       }).join("") + '</ul>' +
-      (done ? '<p class="unit-finished-message">🎉 היחידה הושלמה! האריח שלה צבעוני עכשיו.</p>' :
+      (done ? '<p class="unit-finished-message">✓ היחידה הושלמה! האריח שלה צבעוני עכשיו.</p>' :
         '<label class="unit-check-label"><input type="checkbox" data-unit-check> קראתי את הסיכום ואני מרגיש/ה מוכן/ה לסיים את היחידה.</label>' +
         '<button class="primary-button unit-finish-button" type="button" data-finish-unit disabled>סיום היחידה ✓</button>') +
     '</section>';
@@ -562,7 +582,7 @@
       }
       if (window.speechSynthesis.speaking) {
         window.speechSynthesis.cancel();
-        button.textContent = "🔊 הקראה בקול";
+        button.innerHTML = readAloudButtonContent(false);
         if (status) status.textContent = "ההקראה נעצרה.";
         return;
       }
@@ -571,17 +591,22 @@
       utterance.lang = "he-IL";
       utterance.rate = 0.9;
       utterance.onend = function () {
-        button.textContent = "🔊 הקראה בקול";
+        button.innerHTML = readAloudButtonContent(false);
         if (status) status.textContent = "ההקראה הסתיימה.";
       };
       utterance.onerror = function () {
-        button.textContent = "🔊 הקראה בקול";
+        button.innerHTML = readAloudButtonContent(false);
         if (status) status.textContent = "לא ניתן להקריא את הטקסט כרגע.";
       };
-      button.textContent = "⏹ עצור הקראה";
+      button.innerHTML = readAloudButtonContent(true);
       if (status) status.textContent = "מקריאים את ההסבר…";
       window.speechSynthesis.speak(utterance);
     });
+  }
+
+  function readAloudButtonContent(isSpeaking) {
+    return '<span class="button-icon">' + svgIcon(isSpeaking ? "stop" : "speaker") + '</span>' +
+      (isSpeaking ? "עצור הקראה" : "הקראה בקול");
   }
 
   function bindMiniGame(lesson) {
@@ -747,10 +772,10 @@
     return renderDiagram(lesson, true) +
       '<div class="teacher-header"><h3>מהלך שיעור שאפשר ללמד ב-20 דקות</h3><span class="duration-pill">20 דקות</span></div>' +
       '<div class="teacher-brief">' +
-        '<section class="content-card"><h3>🎯 מטרות</h3><ul>' +
+        '<section class="content-card"><h3>מטרות</h3><ul>' +
           lesson.teacher.goals.map(function (goal) { return '<li>' + escapeHtml(goal) + '</li>'; }).join("") +
         '</ul></section>' +
-        '<section class="content-card"><h3>🧰 ציוד והכנה</h3><ul>' +
+        '<section class="content-card"><h3>ציוד והכנה</h3><ul>' +
           lesson.teacher.materials.map(function (material) { return '<li>' + escapeHtml(material) + '</li>'; }).join("") +
         '</ul></section>' +
       '</div>' +
