@@ -87,6 +87,69 @@
     }).length;
   }
 
+  function unitGroups(gradeLessons) {
+    const groups = [];
+    gradeLessons.forEach(function (lesson) {
+      let group = groups.find(function (item) { return item.name === lesson.unit; });
+      if (!group) {
+        group = { name: lesson.unit, lessons: [] };
+        groups.push(group);
+      }
+      group.lessons.push(lesson);
+    });
+    return groups;
+  }
+
+  function unitProgressKey(grade, unit) {
+    return "__unit__" + grade + "__" + unit;
+  }
+
+  function completedUnitCount(grade, gradeLessons) {
+    return unitGroups(gradeLessons).filter(function (group) {
+      return progress[unitProgressKey(grade, group.name)] &&
+        progress[unitProgressKey(grade, group.name)].completed;
+    }).length;
+  }
+
+  function completedInUnit(group) {
+    return group.lessons.filter(function (lesson) {
+      return savedResult(lesson.id) && savedResult(lesson.id).completed;
+    }).length;
+  }
+
+  function unitIcon(unit) {
+    if (/חומר|מדידה/.test(unit)) return "🧪";
+    if (/גוף|בריאות|נשימה|דם/.test(unit)) return "🫁";
+    if (/אור|קול|חוש/.test(unit)) return "🌈";
+    if (/סביבה|חיים|בעלי חיים|צמח/.test(unit)) return "🌱";
+    if (/אנרגיה|חשמל/.test(unit)) return "⚡";
+    if (/מים|מחזור/.test(unit)) return "💧";
+    return "🔎";
+  }
+
+  function renderUnitTiles(gradeLessons) {
+    const palette = ["#ff806e", "#8b70e8", "#36a9a0", "#e7a52f", "#4d9cd6"];
+    return '<section class="unit-overview" aria-labelledby="unit-overview-title">' +
+      '<div class="section-heading"><div><h2 id="unit-overview-title">היחידות שלך</h2>' +
+      '<p>כל יחידה היא מסע קטן. השלמת יחידה תצבע את האריח שלה!</p></div>' +
+      '<span class="unit-progress-count">' + completedUnitCount(selectedGrade, gradeLessons) +
+      ' מתוך ' + unitGroups(gradeLessons).length + ' יחידות הושלמו</span></div>' +
+      '<div class="unit-grid">' + unitGroups(gradeLessons).map(function (group, index) {
+        const key = unitProgressKey(selectedGrade, group.name);
+        const done = Boolean(progress[key] && progress[key].completed);
+        const completedLessons = completedInUnit(group);
+        const active = selectedUnit === group.name;
+        return '<button class="unit-tile' + (done ? ' is-completed' : '') +
+          (active ? ' is-selected' : '') + '" type="button" data-unit="' + escapeHtml(group.name) +
+          '" style="--tile-color:' + palette[index % palette.length] + '" aria-pressed="' + active + '">' +
+          '<span class="unit-tile-icon" aria-hidden="true">' + unitIcon(group.name) + '</span>' +
+          '<span class="unit-tile-title">' + escapeHtml(group.name) + '</span>' +
+          '<span class="unit-tile-count">' + completedLessons + ' מתוך ' + group.lessons.length + ' שיעורים</span>' +
+          '<span class="unit-tile-status">' + (done ? '✓ הושלמה' : 'עוד לא הושלמה') + '</span>' +
+        '</button>';
+      }).join("") + '</div></section>';
+  }
+
   function renderCurriculumProgress(grade) {
     const total = lessonsForGrade(grade).length;
     const completed = completedCount(grade);
@@ -131,6 +194,8 @@
       '<section class="dashboard-stats" aria-label="התקדמות בלמידה">' +
         statCard("✎", gradeLessons.length, "שיעורים קצרים לכיתה " + gradeLabel(selectedGrade)) +
         statCard("✓", completedCount(selectedGrade), "שיעורים שהושלמו") +
+        statCard("★", completedUnitCount(selectedGrade, gradeLessons) + "/" +
+          unitGroups(gradeLessons).length, "יחידות שהושלמו") +
         statCard("◷", courseDuration(gradeLessons.length), "משך הקורס · 20 דקות למפגש") +
       '</section>' +
       '<p class="curriculum-reference">לצד תוכנית הלימוד: ' +
@@ -141,6 +206,7 @@
       '<div class="section-heading">' +
         '<div><h2>מסע הלמידה שלך</h2><p>בוחרים שיעור, מגלים רעיון חדש ומתרגלים</p></div>' +
       '</div>' +
+      renderUnitTiles(gradeLessons) +
       '<section class="lesson-layout" aria-label="שיעורים">' +
         '<nav class="lesson-list" aria-label="רשימת שיעורים">' +
           '<p class="lesson-list-title">השיעורים שלנו</p>' +
@@ -167,6 +233,15 @@
         lessonSearch = "";
         selectedUnit = "";
         render();
+      });
+      document.querySelectorAll("[data-unit]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          selectedUnit = button.dataset.unit;
+          lessonSearch = "";
+          const firstLesson = gradeLessons.find(function (lesson) { return lesson.unit === selectedUnit; });
+          if (firstLesson) selectedLessonId = firstLesson.id;
+          render();
+        });
       });
     });
     const searchInput = document.getElementById("lesson-search");
@@ -221,6 +296,7 @@
     const lesson = currentLesson();
     const container = document.getElementById("lesson-content");
     if (!lesson || !container) return;
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
     const result = savedResult(lesson.id);
     const gradeIndex = lessonsForGrade(selectedGrade).indexOf(lesson) + 1;
     container.innerHTML =
@@ -243,7 +319,12 @@
     });
     const panel = document.getElementById("active-tab-panel");
     panel.innerHTML = activeTab === "teacher" ? renderTeacher(lesson) : renderStudy(lesson, result);
-    if (activeTab === "study") bindQuiz(lesson);
+    if (activeTab === "study") {
+      bindQuiz(lesson);
+      bindReadAloud(lesson);
+      bindMiniGame(lesson);
+      bindUnitFinish(lesson);
+    }
   }
 
   function tabButton(name, label) {
@@ -302,13 +383,336 @@
   }
 
   function renderStudy(lesson, result) {
-    return renderDiagram(lesson) +
-      '<div class="study-grid">' +
-        '<section class="content-card"><h3><span aria-hidden="true">✦</span> הרעיון המרכזי</h3>' +
-          '<ul>' + lesson.review.map(function (point) { return '<li>' + escapeHtml(point) + '</li>'; }).join("") + '</ul></section>' +
-        '<section class="content-card"><h3><span aria-hidden="true">⌕</span> חושבים כמו מדענים</h3>' +
-          '<ul>' + lesson.skills.map(function (point) { return '<li>' + escapeHtml(point) + '</li>'; }).join("") + '</ul></section>' +
-      '</div>' + renderQuiz(lesson, result);
+    return '<div class="explanation-header"><div><span class="section-kicker">לומדים צעד אחר צעד</span>' +
+      '<h3>בואו נגלה: ' + escapeHtml(lesson.title) + '</h3></div>' +
+      '<div class="read-aloud-controls"><button class="secondary-button read-aloud-button" type="button" data-read-aloud>🔊 הקראה בקול</button>' +
+      '<span id="read-aloud-status" class="read-aloud-status" aria-live="polite"></span></div></div>' +
+      '<section class="student-explanation" aria-label="הסבר לתלמידים">' +
+        lesson.studentExplanation.map(function (paragraph) {
+          return '<p>' + escapeHtml(paragraph) + '</p>';
+        }).join("") +
+      '</section>' +
+      (lesson.learningActivity ? '<aside class="try-it-card"><strong>בואו ננסה</strong><p>' +
+        escapeHtml(lesson.learningActivity) + '</p></aside>' : '') +
+      renderVocabulary(lesson) +
+      (lesson.guidingQuestions && lesson.guidingQuestions.length ?
+        '<section class="content-card guiding-questions"><h3>💬 שאלות לשיחה עם הורה או מורה</h3><ul>' +
+          lesson.guidingQuestions.map(function (question) {
+            return '<li>' + escapeHtml(question) + '</li>';
+          }).join("") + '</ul></section>' : '') +
+      renderDiagram(lesson) +
+      '<section class="mini-game-section"><div class="mini-game-heading"><span class="section-kicker">לומדים תוך כדי משחק</span>' +
+        '<h3>משחקון: ' + escapeHtml(lesson.title) + '</h3></div>' + renderMiniGame(lesson) + '</section>' +
+      renderQuiz(lesson, result) +
+      renderUnitFinish(lesson);
+  }
+
+  const supportingVocabulary = [
+    { term: "משורה", definition: "כלי שקוף עם סימוני נפח, שבו קוראים כמה נוזל יש." },
+    { term: "מאזניים", definition: "כלי שמשווה או מודד מסה של חפצים." },
+    { term: "מסה", definition: "כמות החומר בגוף; מודדים אותה במאזניים." },
+    { term: "נפח", definition: "המקום שחומר או גוף תופס." },
+    { term: "מיליליטר", definition: "יחידה קטנה למדידת נפח של נוזל." },
+    { term: "מצב צבירה", definition: "הצורה שבה חומר מופיע: מוצק, נוזל או גז." },
+    { term: "התאדות", definition: "תהליך שבו נוזל הופך לגז." },
+    { term: "התעבות", definition: "תהליך שבו גז מתקרר והופך לנוזל." },
+    { term: "התכה", definition: "תהליך שבו מוצק מתחמם והופך לנוזל." },
+    { term: "התמצקות", definition: "תהליך שבו נוזל מתקרר והופך למוצק." },
+    { term: "משקעים", definition: "מים שיורדים מן העננים, כמו גשם, שלג או ברד." },
+    { term: "חמצן", definition: "גז באוויר שגוף האדם ובעלי חיים צריכים לנשימה." },
+    { term: "פוטוסינתזה", definition: "תהליך שבו צמחים משתמשים באור כדי לייצר לעצמם מזון." },
+    { term: "יצרן", definition: "יצור חי, כמו צמח, שמייצר לעצמו מזון." },
+    { term: "צרכן", definition: "יצור חי שמקבל מזון מאכילת יצורים חיים אחרים." },
+    { term: "מערכת אקולוגית", definition: "סביבה שבה יצורים חיים והסביבה הדוממת משפיעים זה על זה." },
+    { term: "תצפית", definition: "איסוף מידע בעזרת החושים או כלי מדידה." },
+    { term: "השערה", definition: "ניחוש שאפשר לבדוק בעזרת תצפית או ניסוי." },
+    { term: "מוליך", definition: "חומר שמעביר חום או חשמל בקלות יחסית." },
+    { term: "מבודד", definition: "חומר שמאט מעבר של חום או חשמל." }
+  ];
+
+  function vocabularyForLesson(lesson) {
+    const explicit = lesson.vocabulary || [];
+    const quizText = lesson.quiz.multipleChoice.map(function (question) {
+      return question.prompt + " " + question.options.join(" ");
+    }).join(" ") + " " + lesson.quiz.openQuestion;
+    const explicitTerms = explicit.map(function (item) { return item.term; });
+    const additions = supportingVocabulary.filter(function (item) {
+      return quizText.indexOf(item.term) !== -1 && explicitTerms.indexOf(item.term) === -1;
+    });
+    return explicit.concat(additions);
+  }
+
+  function renderVocabulary(lesson) {
+    const vocabulary = vocabularyForLesson(lesson);
+    if (!vocabulary.length) return "";
+    return '<section class="content-card vocabulary-card"><h3>📘 מילים שכדאי להכיר</h3><dl>' +
+      vocabulary.map(function (item) {
+        return '<div class="vocabulary-item"><dt>' + escapeHtml(item.term) + '</dt><dd>' +
+          escapeHtml(item.definition) + '</dd></div>';
+      }).join("") + '</dl></section>';
+  }
+
+  function renderMiniGame(lesson) {
+    if (lesson.grade === 4 && (/חומר|מדידה/.test(lesson.unit) || /חומר/.test(lesson.title))) {
+      return renderSortingGame();
+    }
+    if (/מחזור|מעגל|תהליך|מסלול|שרשרת|רצף|שינוי/.test(lesson.unit + lesson.title)) {
+      return renderSequenceGame(lesson);
+    }
+    return renderMatchingGame(lesson);
+  }
+
+  function renderSortingGame() {
+    const items = [
+      { name: "ספה", category: "solid" },
+      { name: "קמח", category: "solid" },
+      { name: "קוביית קרח", category: "solid" },
+      { name: "מים", category: "liquid" },
+      { name: "שמן", category: "liquid" },
+      { name: "אוויר", category: "gas" },
+      { name: "mL", category: "unit" },
+      { name: "kg", category: "unit" },
+      { name: "cm", category: "unit" }
+    ];
+    return '<div class="sorting-game" data-game="sorting">' +
+      '<p class="game-instructions">לחצו על פריט ואז על הארגז המתאים. יחידות מדידה הן לא חומרים!</p>' +
+      '<div class="sorting-items" aria-label="פריטים למיון">' + items.map(function (item) {
+        return '<button class="sorting-item" type="button" data-sort-item="' + item.category +
+          '" data-item-name="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</button>';
+      }).join("") + '</div>' +
+      '<div class="sorting-crates">' +
+        '<button class="sorting-crate solid-crate" type="button" data-sort-crate="solid"><span>🪵</span><strong>מוצק</strong></button>' +
+        '<button class="sorting-crate liquid-crate" type="button" data-sort-crate="liquid"><span>💧</span><strong>נוזל</strong></button>' +
+        '<button class="sorting-crate gas-crate" type="button" data-sort-crate="gas"><span>🎈</span><strong>גז</strong></button>' +
+        '<button class="sorting-crate unit-crate" type="button" data-sort-crate="unit"><span>📏</span><strong>יחידות מדידה</strong></button>' +
+      '</div><p class="game-status" data-game-status aria-live="polite">מיינו את כל 9 הפריטים.</p></div>';
+  }
+
+  function renderSequenceGame(lesson) {
+    return '<div class="sequence-game" data-game="sequence">' +
+      '<p class="game-instructions">לחצו על השלבים לפי הסדר הנכון בתרשים של השיעור.</p>' +
+      '<div class="sequence-options">' + shuffleArray(lesson.diagram.nodes).map(function (node) {
+        return '<button class="sequence-option" type="button" data-sequence-item>' +
+          escapeHtml(node) + '</button>';
+      }).join("") + '</div><div class="sequence-answer" data-sequence-answer aria-live="polite"></div>' +
+      '<div class="game-controls"><button class="secondary-button" type="button" data-sequence-reset>התחלה מחדש</button>' +
+      '<p class="game-status" data-game-status aria-live="polite">בנו את הרצף הנכון.</p></div></div>';
+  }
+
+  function renderMatchingGame(lesson) {
+    const pairs = lesson.quiz.multipleChoice.slice(0, 4).map(function (question, index) {
+      return { id: String(index), question: question.prompt, answer: question.options[0] };
+    });
+    const cards = [];
+    pairs.forEach(function (pair) {
+      cards.push({ pair: pair.id, side: "question", text: pair.question });
+      cards.push({ pair: pair.id, side: "answer", text: pair.answer });
+    });
+    return '<div class="matching-game" data-game="matching">' +
+      '<p class="game-instructions">הפכו קלף אחד ואז חפשו את התשובה המתאימה לו.</p>' +
+      '<div class="matching-cards">' + shuffleArray(cards).map(function (card) {
+        return '<button class="matching-card" type="button" data-pair="' + card.pair +
+          '" data-card-side="' + card.side + '" data-card-text="' + escapeHtml(card.text) +
+          '" aria-label="קלף מוסתר">?</button>';
+      }).join("") + '</div><p class="game-status" data-game-status aria-live="polite">מצאו את כל ארבעת הזוגות.</p></div>';
+  }
+
+  function shuffleArray(items) {
+    const shuffled = items.slice();
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(Math.random() * (index + 1));
+      const value = shuffled[index];
+      shuffled[index] = shuffled[swapIndex];
+      shuffled[swapIndex] = value;
+    }
+    return shuffled;
+  }
+
+  function renderUnitFinish(lesson) {
+    const group = unitGroups(lessonsForGrade(lesson.grade)).find(function (item) {
+      return item.name === lesson.unit;
+    });
+    if (!group || group.lessons[group.lessons.length - 1].id !== lesson.id) return "";
+    const key = unitProgressKey(lesson.grade, lesson.unit);
+    const done = Boolean(progress[key] && progress[key].completed);
+    const customSummary = group.lessons.find(function (item) { return item.unitSummary; });
+    const summary = customSummary ? [customSummary.unitSummary] :
+      group.lessons.reduce(function (points, item) {
+        return points.concat(item.review);
+      }, []).slice(0, 4);
+    return '<section class="unit-finish-card" data-unit-finish="' + escapeHtml(key) + '">' +
+      '<span class="section-kicker">סוף היחידה</span><h3>מה למדנו ב״' + escapeHtml(group.name) + '״?</h3>' +
+      '<ul>' + summary.map(function (point) {
+        return '<li>' + escapeHtml(point) + '</li>';
+      }).join("") + '</ul>' +
+      (done ? '<p class="unit-finished-message">🎉 היחידה הושלמה! האריח שלה צבעוני עכשיו.</p>' :
+        '<label class="unit-check-label"><input type="checkbox" data-unit-check> קראתי את הסיכום ואני מרגיש/ה מוכן/ה לסיים את היחידה.</label>' +
+        '<button class="primary-button unit-finish-button" type="button" data-finish-unit disabled>סיום היחידה ✓</button>') +
+    '</section>';
+  }
+
+  function bindReadAloud(lesson) {
+    const button = document.querySelector("[data-read-aloud]");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      const status = document.getElementById("read-aloud-status");
+      if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
+        if (status) status.textContent = "ההקראה בקול אינה זמינה בדפדפן הזה.";
+        return;
+      }
+      if (window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+        button.textContent = "🔊 הקראה בקול";
+        if (status) status.textContent = "ההקראה נעצרה.";
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(lesson.studentExplanation.join(" "));
+      utterance.lang = "he-IL";
+      utterance.rate = 0.9;
+      utterance.onend = function () {
+        button.textContent = "🔊 הקראה בקול";
+        if (status) status.textContent = "ההקראה הסתיימה.";
+      };
+      utterance.onerror = function () {
+        button.textContent = "🔊 הקראה בקול";
+        if (status) status.textContent = "לא ניתן להקריא את הטקסט כרגע.";
+      };
+      button.textContent = "⏹ עצור הקראה";
+      if (status) status.textContent = "מקריאים את ההסבר…";
+      window.speechSynthesis.speak(utterance);
+    });
+  }
+
+  function bindMiniGame(lesson) {
+    const game = document.querySelector("[data-game]");
+    if (!game) return;
+    const status = game.querySelector("[data-game-status]");
+    if (game.dataset.game === "sorting") {
+      let selectedItem = null;
+      let sortedCount = 0;
+      game.querySelectorAll("[data-sort-item]").forEach(function (item) {
+        item.addEventListener("click", function () {
+          if (item.disabled) return;
+          game.querySelectorAll(".sorting-item.is-selected").forEach(function (selected) {
+            selected.classList.remove("is-selected");
+          });
+          selectedItem = item;
+          item.classList.add("is-selected");
+          status.textContent = "בחרתם: " + item.dataset.itemName + ". עכשיו בחרו ארגז.";
+        });
+      });
+      game.querySelectorAll("[data-sort-crate]").forEach(function (crate) {
+        crate.addEventListener("click", function () {
+          if (!selectedItem) {
+            status.textContent = "בחרו קודם פריט למיון.";
+            return;
+          }
+          if (crate.dataset.sortCrate === selectedItem.dataset.sortItem) {
+            selectedItem.disabled = true;
+            selectedItem.classList.remove("is-selected");
+            selectedItem.classList.add("is-sorted");
+            selectedItem = null;
+            sortedCount += 1;
+            status.textContent = sortedCount === 9 ?
+              "כל הכבוד! מיינתם נכון את כל הפריטים." : "נכון! מיינו את הפריט הבא.";
+          } else {
+            status.textContent = "נסו שוב: חשבו אם זה חומר או יחידת מדידה.";
+          }
+        });
+      });
+      return;
+    }
+    if (game.dataset.game === "sequence") {
+      const answer = game.querySelector("[data-sequence-answer]");
+      const expected = lesson.diagram.nodes;
+      const selected = [];
+      function resetSequence() {
+        selected.length = 0;
+        answer.innerHTML = "";
+        game.querySelectorAll("[data-sequence-item]").forEach(function (item) {
+          item.disabled = false;
+          item.classList.remove("is-selected");
+        });
+        status.textContent = "בנו את הרצף הנכון.";
+      }
+      game.querySelectorAll("[data-sequence-item]").forEach(function (item) {
+        item.addEventListener("click", function () {
+          if (item.disabled) return;
+          item.disabled = true;
+          item.classList.add("is-selected");
+          selected.push(item.textContent);
+          answer.innerHTML = selected.map(function (node, index) {
+            return '<span class="sequence-chip">' + (index + 1) + '. ' + escapeHtml(node) + '</span>';
+          }).join("");
+          if (selected.length === expected.length) {
+            const correct = selected.every(function (node, index) { return node === expected[index]; });
+            status.textContent = correct ? "מעולה! בניתם את הרצף הנכון." :
+              "כמעט. השוו לתרשים ונסו שוב.";
+          }
+        });
+      });
+      game.querySelector("[data-sequence-reset]").addEventListener("click", resetSequence);
+      return;
+    }
+    const revealed = [];
+    let matchedCount = 0;
+    let locked = false;
+    game.querySelectorAll("[data-pair]").forEach(function (card) {
+      card.addEventListener("click", function () {
+        if (locked || card.disabled || revealed.indexOf(card) !== -1) return;
+        card.textContent = card.dataset.cardText;
+        card.classList.add("is-revealed");
+        card.setAttribute("aria-label", card.dataset.cardText);
+        revealed.push(card);
+        if (revealed.length < 2) return;
+        const first = revealed[0];
+        const second = revealed[1];
+        const isPair = first.dataset.pair === second.dataset.pair &&
+          first.dataset.cardSide !== second.dataset.cardSide;
+        if (isPair) {
+          first.disabled = true;
+          second.disabled = true;
+          first.classList.add("is-matched");
+          second.classList.add("is-matched");
+          revealed.length = 0;
+          matchedCount += 1;
+          status.textContent = matchedCount === 4 ? "ניצחתם! מצאתם את כל הזוגות." :
+            "זוג מצוין! המשיכו לחפש.";
+          return;
+        }
+        locked = true;
+        status.textContent = "אלה לא זוג תואם. נסו שני קלפים אחרים.";
+        window.setTimeout(function () {
+          revealed.forEach(function (revealedCard) {
+            revealedCard.textContent = "?";
+            revealedCard.classList.remove("is-revealed");
+            revealedCard.setAttribute("aria-label", "קלף מוסתר");
+          });
+          revealed.length = 0;
+          locked = false;
+        }, 850);
+      });
+    });
+  }
+
+  function bindUnitFinish() {
+    const checkbox = document.querySelector("[data-unit-check]");
+    const button = document.querySelector("[data-finish-unit]");
+    const section = document.querySelector("[data-unit-finish]");
+    if (!checkbox || !button || !section) return;
+    checkbox.addEventListener("change", function () {
+      button.disabled = !checkbox.checked;
+    });
+    button.addEventListener("click", function () {
+      if (!checkbox.checked) return;
+      progress[section.dataset.unitFinish] = {
+        completed: true,
+        completedAt: new Date().toISOString()
+      };
+      saveProgress();
+      render();
+    });
   }
 
   function renderQuiz(lesson, result) {
