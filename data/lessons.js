@@ -1,9 +1,17 @@
 (function () {
   "use strict";
 
+  function normalizeUnit(grade, unit) {
+    if (grade === 4 && (unit === "חומרים" || unit === "חומרים ומדידה")) {
+      return "חומרים ומדידה";
+    }
+    return unit;
+  }
+
   function makeLesson(grade, id, title, topic, summary, review, skills, caption, nodes, keywords, goals, materials, steps, questions, openQuestion, sampleAnswer, safety, metadata) {
     const boardText = metadata && metadata.boardText ? metadata.boardText : review.join("\n");
     const notebookText = metadata && metadata.notebookText ? metadata.notebookText : review.join(" ");
+    const studentSections = metadata && metadata.studentSections ? metadata.studentSections : [];
     const diagramInstruction = metadata && metadata.diagramInstruction ? metadata.diagramInstruction :
       "העתיקו למחברת את התרשים וסמנו את המושגים: " + nodes.join(", ") + ".";
     const plannedSteps = steps.length >= 5 ? steps : [
@@ -18,10 +26,13 @@
       id: id,
       title: title,
       topic: topic,
-      unit: metadata && metadata.unit ? metadata.unit : topic,
+      unit: normalizeUnit(grade, metadata && metadata.unit ? metadata.unit : topic),
       optional: Boolean(metadata && metadata.optional),
       summary: summary,
-      studentExplanation: metadata && metadata.studentExplanation ? metadata.studentExplanation : [summary].concat(review),
+      studentExplanation: studentSections.length ? studentSections.map(function (section) {
+        return section.text;
+      }) : metadata && metadata.studentExplanation ? metadata.studentExplanation : [summary].concat(review),
+      studentSections: studentSections,
       learningActivity: metadata && metadata.learningActivity ? metadata.learningActivity :
         (steps[2] ? steps[2][1] : ""),
       guidingQuestions: metadata && metadata.guidingQuestions ? metadata.guidingQuestions : [openQuestion],
@@ -34,6 +45,7 @@
       teacher: {
         goals: goals,
         materials: materials,
+        examples: metadata && metadata.teacherExamples ? metadata.teacherExamples : [],
         explanation: metadata && metadata.teacherScript ? metadata.teacherScript : summary + " " + review.join(" "),
         boardText: boardText,
         notebookText: notebookText,
@@ -89,11 +101,13 @@
         optional: Boolean(metadata.optional),
         boardText: boardText,
         notebookText: notebookText,
+        studentSections: metadata.studentSections || [],
         studentExplanation: metadata.studentExplanation || review,
         learningActivity: activity,
         guidingQuestions: metadata.guidingQuestions || [openQuestion],
         vocabulary: metadata.vocabulary || [],
         unitSummary: metadata.unitSummary || "",
+        teacherExamples: metadata.teacherExamples || [],
         diagramInstruction: metadata.diagramInstruction ||
           "העתיקו את שלושת השלבים לפי הסדר, הוסיפו חצים ותוויות, ואז הסבירו בקול מה מחבר ביניהם.",
         teacherScript: metadata.teacherScript || facts
@@ -103,7 +117,7 @@
 
   window.SCIENCE_LESSONS = [
     makeLesson(4, "d-materials-measure", "איך מודדים חפץ?", "חומרים ומדידה",
-      "נבדוק במה שונים חפצים, ואיך מודדים נפח וכמות חומר במקום להסתמך רק על המראה שלהם.",
+      "נגלה שגם לאוויר יש מסה, ונלמד למדוד מסה, נפח ואורך בלי לנחש.",
       ["לכל גוף יש נפח וכמות חומר (מסה).", "נפח נוזלים מודדים בכלי מתאים, כמו משורה; מסה מודדים במאזניים.", "יחידות נפוצות הן מיליליטר וליטר לנפח, גרם וקילוגרם למסה."],
       ["בוחרים כלי מדידה מתאים.", "רושמים תוצאה ביחידה מתאימה ומשווים."],
       "מה מודדים ובאיזה כלי?", ["חפץ", "נפח", "מסה"], ["חומרים", "מדידה", "השוואה"],
@@ -125,12 +139,42 @@
        "אפשר למדוד נפח בכלי מדידה מתאים או מסה במאזניים, ולציין את התוצאה ביחידה מתאימה.",
        "",
        {
-         studentExplanation: [
-           "חומר הוא כל דבר שיש לו מסה ותופס מקום. השולחן, המים בכוס וגם האוויר בתוך בלון עשויים מחומר. לכל חומר יש נפח, כלומר המקום שהוא תופס, ומסה, כלומר כמות החומר שבו.",
-           "דמיינו שאתם מכינים עוגה: מתכון רגיל עשוי לבקש 200 גרם קמח וכ-100 מ״ל שמן. ליטר קמח? קילוגרם שמן? לא לעוגה הזאת! היחידות עצמן אפשריות, אבל צריך לבחור את הכמות ואת יחידת המדידה שהמתכון מבקש. לכל תכונה יש דרך מדידה מתאימה.",
-           "מוצק: מודדים מסה במאזניים בגרמים או בקילוגרמים, ואורך בסרגל בסנטימטרים. אפשר למדוד נפח של גוף לא סדיר לפי כמות המים שהוא דוחק במשורה. נוזל: מודדים נפח בכוס מדידה או במשורה, לפי סימוני מיליליטרים או ליטרים. גז: הוא ממלא את הכלי שבו הוא נמצא, ולכן אפשר למדוד את נפחו לפי נפח כלי מתאים; גם לגז יש מסה, שאפשר להשוות באמצעות שקילה של כלי סגור.",
-           "היחידות מספרות לנו מה מדדנו: מ״ל (mL) וליטר הם יחידות נפח, גרם וק״ג (kg) הן יחידות מסה, וס״מ (cm) היא יחידת אורך. מסה היא כמות החומר; משקל הוא כוח הכבידה שמושך את הגוף. לכן ספה יכולה להיות מוצק, ואילו mL, kg ו-cm הם שמות של יחידות מדידה — לא חומרים.",
-           "מדידה עוזרת לנו להשוות חפצים, להכין מתכון, לבחור חומר לבנייה ולתאר תוצאה בצורה ברורה. כשכותבים מספר, מוסיפים גם את היחידה: למשל 200 גרם או 100 מיליליטר."
+         studentSections: [
+           {
+             heading: "בלון מלא הוא לא ריק!",
+             text: "כשמנפחים בלון, נכנס אליו אוויר והוא גדל. האוויר תופס מקום ויש לו מסה, גם אם אי אפשר לראות אותו."
+           },
+           {
+             heading: "מוצק, נוזל או גז?",
+             text: "אבן היא מוצק ושומרת על צורתה. מים הם נוזל ומקבלים את צורת הכלי. אוויר הוא גז ומתפשט עד שהוא ממלא את הכלי."
+           },
+           {
+             heading: "איך מודדים מוצק?",
+             text: "מסה מודדים במאזניים, בדרך כלל בגרם או בקילוגרם. אורך מודדים בסרגל ובסנטימטרים."
+           },
+           {
+             heading: "איך מודדים נוזל?",
+             text: "נפח של נוזל קוראים בכוס מדידה או במשורה. היחידות הן מיליליטר (מ״ל) או ליטר."
+           },
+           {
+             heading: "ומה עם גז?",
+             text: "גז ממלא את הכלי שהוא נמצא בו, ולכן נפחו הוא נפח הכלי. גם לגז יש מסה: אפשר להשוות מכל סגור לפני ואחרי שמוסיפים אליו אוויר."
+           },
+           {
+             heading: "איך מודדים אבן?",
+             text: "קוראים את המים במשורה לפני שמכניסים אבן ואחריה. אם המפלס עלה מ-40 מ״ל ל-55 מ״ל, נפח האבן הוא 15 מ״ל: 55 פחות 40."
+           },
+           {
+             heading: "מסה ומשקל — לא אותו דבר",
+             text: "מסה היא כמות החומר בגוף. משקל הוא כוח הכבידה שמושך אותו. בירח המשקל קטן יותר, אבל המסה נשארת זהה."
+           },
+           {
+             heading: "למה למדוד?",
+             text: "מדידה עוזרת לנו לתאר ולהשוות חומרים. כותבים תמיד גם מספר וגם יחידה, למשל 200 גרם או 100 מיליליטר."
+           }
+         ],
+         teacherExamples: [
+           "דוגמת מטבח להמחשה: הראו מתכון שמבקש 200 גרם קמח ו-100 מ״ל שמן. שאלו למה הכיתוב «200» לבדו אינו מספיק, ואיך יודעים איזו יחידה לבחור."
          ],
          guidingQuestions: [
            "מה יש לספה, למים ולאוויר המשותף, גם אם הם נראים שונים?",

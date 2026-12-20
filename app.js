@@ -104,10 +104,23 @@
     return "__unit__" + grade + "__" + unit;
   }
 
+  function unitCompletionRecord(grade, unit) {
+    const key = unitProgressKey(grade, unit);
+    if (progress[key] && progress[key].completed) return progress[key];
+    if (grade === 4 && unit === "חומרים ומדידה") {
+      const previousRecord = progress[unitProgressKey(grade, "חומרים")];
+      if (previousRecord && previousRecord.completed) {
+        progress[key] = previousRecord;
+        saveProgress();
+        return previousRecord;
+      }
+    }
+    return null;
+  }
+
   function completedUnitCount(grade, gradeLessons) {
     return unitGroups(gradeLessons).filter(function (group) {
-      return progress[unitProgressKey(grade, group.name)] &&
-        progress[unitProgressKey(grade, group.name)].completed;
+      return unitCompletionRecord(grade, group.name);
     }).length;
   }
 
@@ -154,8 +167,7 @@
       '<span class="unit-progress-count">' + completedUnitCount(selectedGrade, gradeLessons) +
       ' מתוך ' + unitGroups(gradeLessons).length + ' יחידות הושלמו</span></div>' +
       '<div class="unit-grid">' + unitGroups(gradeLessons).map(function (group, index) {
-        const key = unitProgressKey(selectedGrade, group.name);
-        const done = Boolean(progress[key] && progress[key].completed);
+        const done = Boolean(unitCompletionRecord(selectedGrade, group.name));
         const completedLessons = completedInUnit(group);
         const active = selectedUnit === group.name;
         return '<button class="unit-tile' + (done ? ' is-completed' : '') +
@@ -343,6 +355,7 @@
       bindReadAloud(lesson);
       bindMiniGame(lesson);
       bindUnitFinish(lesson);
+      bindVocabularyChecks();
     }
   }
 
@@ -407,11 +420,7 @@
       '<div class="read-aloud-controls"><button class="secondary-button read-aloud-button" type="button" data-read-aloud>' +
       readAloudButtonContent(false) + '</button>' +
       '<span id="read-aloud-status" class="read-aloud-status" aria-live="polite"></span></div></div>' +
-      '<section class="student-explanation" aria-label="הסבר לתלמידים">' +
-        lesson.studentExplanation.map(function (paragraph) {
-          return '<p>' + escapeHtml(paragraph) + '</p>';
-        }).join("") +
-      '</section>' +
+      renderStudentExplanation(lesson) +
       (lesson.learningActivity ? '<aside class="try-it-card"><strong>בואו ננסה</strong><p>' +
         escapeHtml(lesson.learningActivity) + '</p></aside>' : '') +
       renderVocabulary(lesson) +
@@ -425,6 +434,20 @@
         '<h3>משחקון: ' + escapeHtml(lesson.title) + '</h3></div>' + renderMiniGame(lesson) + '</section>' +
       renderQuiz(lesson, result) +
       renderUnitFinish(lesson);
+  }
+
+  function renderStudentExplanation(lesson) {
+    if (lesson.studentSections && lesson.studentSections.length) {
+      return '<section class="student-explanation student-sections" aria-label="הסבר לתלמידים">' +
+        lesson.studentSections.map(function (section) {
+          return '<article class="student-section"><h4>' + escapeHtml(section.heading) + '</h4><p>' +
+            escapeHtml(section.text) + '</p></article>';
+        }).join("") + '</section>';
+    }
+    return '<section class="student-explanation" aria-label="הסבר לתלמידים">' +
+      lesson.studentExplanation.map(function (paragraph) {
+        return '<p>' + escapeHtml(paragraph) + '</p>';
+      }).join("") + '</section>';
   }
 
   const supportingVocabulary = [
@@ -451,6 +474,25 @@
   ];
 
   function vocabularyForLesson(lesson) {
+    const candidates = vocabularyCandidates(lesson);
+    const gradeLessons = lessonsForGrade(lesson.grade);
+    const lessonIndex = gradeLessons.findIndex(function (item) { return item.id === lesson.id; });
+    const earlierTerms = {};
+    gradeLessons.slice(0, lessonIndex < 0 ? 0 : lessonIndex).forEach(function (earlierLesson) {
+      vocabularyCandidates(earlierLesson).forEach(function (item) {
+        earlierTerms[vocabularyKey(item.term)] = true;
+      });
+    });
+    const seenTerms = {};
+    return candidates.filter(function (item) {
+      const key = vocabularyKey(item.term);
+      if (seenTerms[key] || earlierTerms[key]) return false;
+      seenTerms[key] = true;
+      return true;
+    });
+  }
+
+  function vocabularyCandidates(lesson) {
     const explicit = lesson.vocabulary || [];
     const quizText = lesson.quiz.multipleChoice.map(function (question) {
       return question.prompt + " " + question.options.join(" ");
@@ -462,14 +504,51 @@
     return explicit.concat(additions);
   }
 
+  function vocabularyKey(term) {
+    const key = String(term).toLocaleLowerCase("he").replace(/[^א-תa-z0-9]/g, "");
+    const aliases = {
+      ml: "מיליליטר",
+      מלml: "מיליליטר",
+      מיליליטרים: "מיליליטר",
+      kg: "קילוגרם",
+      קגkg: "קילוגרם",
+      cm: "סנטימטר",
+      סמcm: "סנטימטר"
+    };
+    return aliases[key] || key;
+  }
+
   function renderVocabulary(lesson) {
     const vocabulary = vocabularyForLesson(lesson);
     if (!vocabulary.length) return "";
-    return '<section class="content-card vocabulary-card"><h3>מילים שכדאי להכיר</h3><dl>' +
+    return '<section class="content-card vocabulary-card"><h3>מילים שכדאי להכיר</h3>' +
+      '<p class="vocabulary-instruction">סמנו ✓ ליד מילה שאתם יכולים להסביר.</p><dl>' +
       vocabulary.map(function (item) {
-        return '<div class="vocabulary-item"><dt>' + escapeHtml(item.term) + '</dt><dd>' +
+        const key = vocabularyProgressKey(lesson.grade, item.term);
+        const checked = Boolean(progress[key] && progress[key].completed);
+        return '<div class="vocabulary-item"><dt><label><input type="checkbox" data-vocabulary-check="' +
+          escapeHtml(key) + '"' + (checked ? ' checked' : '') + '><span>' + escapeHtml(item.term) +
+          '</span></label></dt><dd>' +
           escapeHtml(item.definition) + '</dd></div>';
       }).join("") + '</dl></section>';
+  }
+
+  function vocabularyProgressKey(grade, term) {
+    return "__vocabulary__" + grade + "__" + vocabularyKey(term);
+  }
+
+  function bindVocabularyChecks() {
+    document.querySelectorAll("[data-vocabulary-check]").forEach(function (checkbox) {
+      checkbox.addEventListener("change", function () {
+        const key = checkbox.dataset.vocabularyCheck;
+        if (checkbox.checked) {
+          progress[key] = { completed: true, checkedAt: new Date().toISOString() };
+        } else {
+          delete progress[key];
+        }
+        saveProgress();
+      });
+    });
   }
 
   function renderMiniGame(lesson) {
@@ -483,7 +562,7 @@
   }
 
   function renderSortingGame() {
-    const items = [
+    const items = shuffleArray([
       { name: "ספה", category: "solid" },
       { name: "קמח", category: "solid" },
       { name: "קוביית קרח", category: "solid" },
@@ -493,7 +572,7 @@
       { name: "mL", category: "unit" },
       { name: "kg", category: "unit" },
       { name: "cm", category: "unit" }
-    ];
+    ]);
     return '<div class="sorting-game" data-game="sorting">' +
       '<p class="game-instructions">לחצו על פריט ואז על הארגז המתאים. יחידות מדידה הן לא חומרים!</p>' +
       '<div class="sorting-items" aria-label="פריטים למיון">' + items.map(function (item) {
@@ -554,7 +633,7 @@
     });
     if (!group || group.lessons[group.lessons.length - 1].id !== lesson.id) return "";
     const key = unitProgressKey(lesson.grade, lesson.unit);
-    const done = Boolean(progress[key] && progress[key].completed);
+    const done = Boolean(unitCompletionRecord(lesson.grade, lesson.unit));
     const customSummary = group.lessons.find(function (item) { return item.unitSummary; });
     const summary = customSummary ? [customSummary.unitSummary] :
       group.lessons.reduce(function (points, item) {
@@ -781,6 +860,10 @@
       '</div>' +
       '<section class="content-card teacher-explanation"><h3>הסבר למורה</h3><p>' +
         escapeHtml(lesson.teacher.explanation) + '</p></section>' +
+      (lesson.teacher.examples.length ? '<section class="teacher-examples"><h3>דוגמאות להמחשה למורה</h3><ul>' +
+        lesson.teacher.examples.map(function (example) {
+          return '<li>' + escapeHtml(example) + '</li>';
+        }).join("") + '</ul></section>' : '') +
       '<ol class="steps">' + lesson.teacher.steps.map(function (step) {
         return '<li class="step"><span class="step-time">' + escapeHtml(step.time) +
           '</span><div><h4>' + escapeHtml(step.title) + '</h4><p>' + escapeHtml(step.description) +

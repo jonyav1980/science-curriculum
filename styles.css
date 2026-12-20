@@ -132,13 +132,33 @@ a { color: inherit; }
 .student-explanation { padding: 19px 21px; border: 1px solid #e3dcff; border-radius: 18px; background: linear-gradient(135deg, #fff, #f8f5ff); }
 .student-explanation p { margin: 0; color: #39425a; font-size: .97rem; line-height: 1.9; }
 .student-explanation p + p { margin-top: 12px; }
+.student-explanation:not(.student-sections) { display: grid; gap: 9px; padding: 0; border: 0; background: transparent; counter-reset: explanation-point; }
+.student-explanation:not(.student-sections) p { position: relative; padding: 13px 48px 13px 15px; border: 1px solid #e3dcff; border-right: 4px solid #55bdd0; border-radius: 14px; background: #fff; counter-increment: explanation-point; font-size: .92rem; line-height: 1.7; }
+.student-explanation:not(.student-sections) p + p { margin-top: 0; }
+.student-explanation:not(.student-sections) p::before { position: absolute; top: 12px; right: 14px; display: grid; width: 25px; height: 25px; place-items: center; border-radius: 50%; background: #e8f8fb; color: #277b89; content: counter(explanation-point); font-size: .76rem; font-weight: 900; }
+.student-explanation:not(.student-sections) p:nth-child(3n + 2) { border-right-color: #ff7468; }
+.student-explanation:not(.student-sections) p:nth-child(3n + 2)::before { background: #fff0ed; color: #aa4b48; }
+.student-explanation:not(.student-sections) p:nth-child(3n) { border-right-color: #8b70e8; }
+.student-explanation:not(.student-sections) p:nth-child(3n)::before { background: #f0edff; color: #5b4bc4; }
+.student-sections { display: grid; gap: 10px; padding: 0; border: 0; background: transparent; counter-reset: student-section; }
+.student-section { position: relative; padding: 15px 56px 15px 17px; border: 1px solid #e3dcff; border-right: 4px solid #55bdd0; border-radius: 15px; background: #fff; counter-increment: student-section; }
+.student-section::before { position: absolute; top: 15px; right: 15px; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #e8f8fb; color: #277b89; content: counter(student-section); font-size: .8rem; font-weight: 900; }
+.student-section:nth-child(3n + 2) { border-right-color: #ff7468; }
+.student-section:nth-child(3n + 2)::before { background: #fff0ed; color: #aa4b48; }
+.student-section:nth-child(3n) { border-right-color: #8b70e8; }
+.student-section:nth-child(3n)::before { background: #f0edff; color: #5b4bc4; }
+.student-section h4 { margin: 0 0 4px; color: #38425b; font-size: .98rem; }
+.student-section p { font-size: .92rem; line-height: 1.7; }
 .try-it-card { margin: 12px 0; padding: 15px 17px; border-right: 4px solid var(--coral); border-radius: 14px; background: #fff1ed; color: #623c43; }
 .try-it-card p { margin: 4px 0 0; font-size: .9rem; line-height: 1.7; }
 .vocabulary-card { margin: 12px 0; background: #f7fbff; }
+.vocabulary-instruction { margin: -4px 0 12px; color: var(--muted); font-size: .82rem; }
 .vocabulary-card dl { display: grid; gap: 9px; margin: 0; }
 .vocabulary-item { display: grid; grid-template-columns: minmax(90px, .34fr) 1fr; gap: 11px; padding-bottom: 8px; border-bottom: 1px solid #e4ecf1; }
 .vocabulary-item:last-child { padding-bottom: 0; border-bottom: 0; }
 .vocabulary-item dt { color: var(--green-dark); font-weight: 900; }
+.vocabulary-item dt label { display: flex; align-items: flex-start; gap: 7px; cursor: pointer; }
+.vocabulary-item dt input { flex: 0 0 auto; margin: 4px 0 0; accent-color: var(--green); }
 .vocabulary-item dd { margin: 0; color: #4b5e5b; font-size: .87rem; line-height: 1.6; }
 .guiding-questions { margin: 12px 0 19px; background: #fff9e9; }
 .mini-game-section { margin: 21px 0; padding: 18px; border: 1px solid #e7e0f2; border-radius: 20px; background: linear-gradient(140deg, #fff, #f8f6ff); }
@@ -213,6 +233,9 @@ a { color: inherit; }
 .step p { margin: 0; color: var(--muted); font-size: .83rem; line-height: 1.55; }
 .teacher-brief { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 17px; }
 .teacher-explanation { margin-bottom: 12px; }
+.teacher-examples { margin: 0 0 13px; padding: 15px 17px; border: 1px solid #f1d78d; border-radius: 16px; background: #fff8df; color: #59491d; }
+.teacher-examples h3 { margin: 0 0 8px; font-size: .98rem; }
+.teacher-examples ul { margin: 0; padding-inline-start: 20px; font-size: .88rem; line-height: 1.7; }
 .teacher-explanation p, .notebook-text { margin: 0; color: #4b5e5b; font-size: .9rem; line-height: 1.75; }
 .teacher-writing-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
 .board-text { margin: 0; white-space: pre-wrap; color: #4b5e5b; font: inherit; font-size: .9rem; line-height: 1.8; }
