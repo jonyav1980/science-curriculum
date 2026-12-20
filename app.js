@@ -6,6 +6,8 @@
   let lessons = [];
   let selectedGrade = 4;
   let selectedLessonId = "";
+  let lessonSearch = "";
+  let selectedUnit = "";
   let activeTab = "study";
   let storageWarning = "";
   let progress = loadProgress();
@@ -49,6 +51,26 @@
     return lessons.filter(function (lesson) { return lesson.grade === grade; });
   }
 
+  function gradeLabel(grade) {
+    return grade === 4 ? "ד׳" : "ו׳";
+  }
+
+  function courseDuration(lessonCount) {
+    const minutes = lessonCount * 20;
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    return hours + " ש׳" + (remainder ? " ו-" + remainder + " דק׳" : "");
+  }
+
+  function visibleLessons(gradeLessons) {
+    const query = lessonSearch.trim().toLocaleLowerCase("he");
+    return gradeLessons.filter(function (lesson) {
+      const matchesUnit = !selectedUnit || lesson.unit === selectedUnit;
+      const text = [lesson.title, lesson.topic, lesson.unit].join(" ").toLocaleLowerCase("he");
+      return matchesUnit && (!query || text.indexOf(query) !== -1);
+    });
+  }
+
   function currentLesson() {
     return lessonsForGrade(selectedGrade).find(function (lesson) {
       return lesson.id === selectedLessonId;
@@ -63,6 +85,21 @@
     return lessonsForGrade(grade).filter(function (lesson) {
       return savedResult(lesson.id) && savedResult(lesson.id).completed;
     }).length;
+  }
+
+  function renderCurriculumProgress(grade) {
+    const total = lessonsForGrade(grade).length;
+    const completed = completedCount(grade);
+    const percentage = total ? Math.round((completed / total) * 100) : 0;
+    const label = "התקדמות כוללת בתוכנית כיתה " + gradeLabel(grade);
+    return '<section class="curriculum-progress" aria-label="' + escapeHtml(label) + '">' +
+      '<div class="curriculum-progress-heading"><strong>' + escapeHtml(label) + '</strong>' +
+        '<span>' + completed + ' מתוך ' + total + ' שיעורים · ' + percentage + '%</span></div>' +
+      '<progress class="curriculum-progress-bar" value="' + completed + '" max="' + total +
+        '" aria-label="' + escapeHtml(label) + '" aria-valuetext="' + completed + ' מתוך ' + total +
+        ' שיעורים, ' + percentage + ' אחוז">' + percentage + '%</progress>' +
+      '<span class="curriculum-progress-note">כולל שיעורי הרחבה לבחירה</span>' +
+    '</section>';
   }
 
   function render() {
@@ -88,21 +125,36 @@
         '<span class="grade-label">אני לומד/ת בכיתה</span>' +
         [4, 6].map(function (grade) {
           return '<button class="grade-button" type="button" data-grade="' + grade + '" aria-pressed="' +
-            (selectedGrade === grade) + '">כיתה ' + grade + '</button>';
+            (selectedGrade === grade) + '">כיתה ' + gradeLabel(grade) + '</button>';
         }).join("") +
       '</div>' +
       '<section class="dashboard-stats" aria-label="התקדמות בלמידה">' +
-        statCard("✎", gradeLessons.length, "שיעורים קצרים לכיתה " + selectedGrade) +
+        statCard("✎", gradeLessons.length, "שיעורים קצרים לכיתה " + gradeLabel(selectedGrade)) +
         statCard("✓", completedCount(selectedGrade), "שיעורים שהושלמו") +
-        statCard("◷", "20", "דקות לכל שיעור") +
+        statCard("◷", courseDuration(gradeLessons.length), "משך הקורס · 20 דקות למפגש") +
       '</section>' +
+      '<p class="curriculum-reference">לצד תוכנית הלימוד: ' +
+        (selectedGrade === 4 ?
+          '<a href="https://edu.kinbooks.co.il/book/%D7%9E%D7%A1%D7%A2-%D7%9E%D7%93%D7%A2-%D7%93" target="_blank" rel="noopener noreferrer">מסע מדע ד׳</a>' :
+          '<a href="https://mabat.tau.ac.il/%d7%a1%d7%91%d7%99%d7%91%d7%95%d7%aa-%d7%9c%d7%9e%d7%99%d7%93%d7%94/%d7%9b%d7%99%d7%aa%d7%94-%d7%95/" target="_blank" rel="noopener noreferrer">במבט חדש — מדע וטכנולוגיה לכיתה ו׳</a>') +
+      '</p>' +
       '<div class="section-heading">' +
         '<div><h2>מסע הלמידה שלך</h2><p>בוחרים שיעור, מגלים רעיון חדש ומתרגלים</p></div>' +
       '</div>' +
       '<section class="lesson-layout" aria-label="שיעורים">' +
         '<nav class="lesson-list" aria-label="רשימת שיעורים">' +
           '<p class="lesson-list-title">השיעורים שלנו</p>' +
-          gradeLessons.map(lessonButton).join("") +
+          '<label class="lesson-filter-label" for="lesson-search">חיפוש שיעור</label>' +
+          '<input class="lesson-search" id="lesson-search" type="search" value="' + escapeHtml(lessonSearch) +
+            '" placeholder="למשל: מים, אור, גוף">' +
+          '<label class="lesson-filter-label" for="unit-filter">תחום לימוד</label>' +
+          '<select class="unit-filter" id="unit-filter"><option value="">כל התחומים</option>' +
+            Array.from(new Set(gradeLessons.map(function (lesson) { return lesson.unit; }))).map(function (unit) {
+              return '<option value="' + escapeHtml(unit) + '"' + (selectedUnit === unit ? ' selected' : '') +
+                '>' + escapeHtml(unit) + '</option>';
+            }).join("") +
+          '</select>' +
+          '<div class="lesson-list-items" id="lesson-list-items"></div>' +
         '</nav>' +
         '<article class="lesson-panel" id="lesson-content"></article>' +
       '</section>';
@@ -112,17 +164,39 @@
       button.addEventListener("click", function () {
         selectedGrade = Number(button.dataset.grade);
         selectedLessonId = "";
+        lessonSearch = "";
+        selectedUnit = "";
         render();
       });
     });
-    document.querySelectorAll("[data-lesson]").forEach(function (button) {
+    const searchInput = document.getElementById("lesson-search");
+    const unitFilter = document.getElementById("unit-filter");
+    searchInput.addEventListener("input", function () {
+      lessonSearch = searchInput.value;
+      updateLessonList(gradeLessons);
+    });
+    unitFilter.addEventListener("change", function () {
+      selectedUnit = unitFilter.value;
+      updateLessonList(gradeLessons);
+    });
+    updateLessonList(gradeLessons);
+    renderLesson();
+  }
+
+  function updateLessonList(gradeLessons) {
+    const list = document.getElementById("lesson-list-items");
+    if (!list) return;
+    const filtered = visibleLessons(gradeLessons);
+    list.innerHTML = filtered.length ? filtered.map(function (lesson) {
+      return lessonButton(lesson, gradeLessons.indexOf(lesson));
+    }).join("") : '<p class="empty-list">לא נמצאו שיעורים מתאימים.</p>';
+    list.querySelectorAll("[data-lesson]").forEach(function (button) {
       button.addEventListener("click", function () {
         selectedLessonId = button.dataset.lesson;
         activeTab = "study";
         render();
       });
     });
-    renderLesson();
   }
 
   function statCard(icon, value, label) {
@@ -138,7 +212,8 @@
       '" aria-current="' + (lesson.id === selectedLessonId) + '">' +
       '<span class="lesson-number">' + String(index + 1).padStart(2, "0") + '</span>' +
       '<span class="lesson-button-copy"><span class="lesson-button-title">' + escapeHtml(lesson.title) +
-      '</span><span class="lesson-button-meta">' + escapeHtml(lesson.topic) + ' · 20 דקות</span></span>' +
+      '</span><span class="lesson-button-meta">' + escapeHtml(lesson.unit) + ' · 20 דקות' +
+      (lesson.optional ? ' · הרחבה' : '') + '</span></span>' +
       (done ? '<span class="lesson-done" aria-label="הושלם">✓</span>' : '') + '</button>';
   }
 
@@ -150,8 +225,9 @@
     const gradeIndex = lessonsForGrade(selectedGrade).indexOf(lesson) + 1;
     container.innerHTML =
       '<div class="lesson-panel-inner">' +
-        '<span class="lesson-kicker">כיתה ' + selectedGrade + ' · שיעור ' + gradeIndex + ' · ' +
-          escapeHtml(lesson.topic) + '</span>' +
+        renderCurriculumProgress(selectedGrade) +
+        '<span class="lesson-kicker">כיתה ' + gradeLabel(selectedGrade) + ' · שיעור ' + gradeIndex + ' · ' +
+          escapeHtml(lesson.unit) + (lesson.optional ? ' · הרחבה לבחירה' : '') + '</span>' +
         '<h2 class="lesson-title">' + escapeHtml(lesson.title) + '</h2>' +
         '<p class="lesson-summary">' + escapeHtml(lesson.summary) + '</p>' +
         '<div class="lesson-tabs" role="tablist" aria-label="תוכן השיעור">' +
@@ -176,7 +252,7 @@
       label + '</button>';
   }
 
-  function renderDiagram(lesson) {
+  function renderDiagram(lesson, showCopyInstruction) {
     const nodes = lesson.diagram.nodes;
     const width = Math.max(560, nodes.length * 205 + 70);
     const boxWidth = Math.min(175, (width - 100) / nodes.length - 20);
@@ -204,7 +280,8 @@
       '" viewBox="0 0 ' + width + ' 150" xmlns="http://www.w3.org/2000/svg">' +
       '<defs><marker id="arrow-head" markerWidth="8" markerHeight="8" refX="6" refY="4" ' +
       'orient="auto"><path d="M0,0 L8,4 L0,8" fill="#6ea58c"></path></marker></defs>' + boxes +
-      '</svg></figure>';
+      '</svg>' + (showCopyInstruction ? '<p class="diagram-copy-instruction">' +
+        escapeHtml(lesson.diagram.copyInstruction) + '</p>' : '') + '</figure>';
   }
 
   function wrapSvgText(value, maxLength) {
@@ -263,7 +340,7 @@
   }
 
   function renderTeacher(lesson) {
-    return renderDiagram(lesson) +
+    return renderDiagram(lesson, true) +
       '<div class="teacher-header"><h3>מהלך שיעור שאפשר ללמד ב-20 דקות</h3><span class="duration-pill">20 דקות</span></div>' +
       '<div class="teacher-brief">' +
         '<section class="content-card"><h3>🎯 מטרות</h3><ul>' +
@@ -273,11 +350,19 @@
           lesson.teacher.materials.map(function (material) { return '<li>' + escapeHtml(material) + '</li>'; }).join("") +
         '</ul></section>' +
       '</div>' +
+      '<section class="content-card teacher-explanation"><h3>הסבר למורה</h3><p>' +
+        escapeHtml(lesson.teacher.explanation) + '</p></section>' +
       '<ol class="steps">' + lesson.teacher.steps.map(function (step) {
         return '<li class="step"><span class="step-time">' + escapeHtml(step.time) +
           '</span><div><h4>' + escapeHtml(step.title) + '</h4><p>' + escapeHtml(step.description) +
           '</p></div></li>';
       }).join("") + '</ol>' +
+      '<div class="teacher-writing-grid">' +
+        '<section class="content-card"><h3>מה לכתוב על הלוח</h3><pre class="board-text">' +
+          escapeHtml(lesson.teacher.boardText) + '</pre></section>' +
+        '<section class="content-card"><h3>להעתקה או להכתבה למחברת</h3><p class="notebook-text">' +
+          escapeHtml(lesson.teacher.notebookText) + '</p></section>' +
+      '</div>' +
       (lesson.teacher.safety ? '<aside class="safety-note"><strong>בטיחות:</strong> ' +
         escapeHtml(lesson.teacher.safety) + '</aside>' : '');
   }
