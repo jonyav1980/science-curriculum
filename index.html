@@ -9,10 +9,13 @@
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="styles.css">
     <script src="data/lessons.js" defer></script>
+    <script src="data/grade4-spec.js" defer></script>
+    <script src="grade4-app.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
     <div class="page-shell">
+      <a class="skip-link" href="#app">דילוג לתוכן השיעור</a>
       <header class="topbar">
         <a class="brand" href="#" aria-label="ניצוץ — עמוד הבית">
           <span class="brand-mark" aria-hidden="true">✦</span>
@@ -27,7 +30,7 @@
 
       <footer class="site-footer">
         <span>נבנה בסקרנות ובאהבה למדע</span>
-        <span>הלמידה נשמרת במכשיר הזה בלבד</span>
+        <span id="storage-persistence-note">הלמידה נשמרת במכשיר הזה בלבד</span>
         <span id="storage-notice" role="status" aria-live="polite"></span>
       </footer>
     </div>

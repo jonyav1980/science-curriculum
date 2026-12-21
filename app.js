@@ -39,6 +39,10 @@
   function showNotice(message) {
     const notice = document.getElementById("storage-notice");
     if (notice) notice.textContent = message;
+    const persistenceNote = document.getElementById("storage-persistence-note");
+    if (persistenceNote) {
+      persistenceNote.textContent = message ? "" : "הלמידה נשמרת במכשיר הזה בלבד";
+    }
   }
 
   function escapeHtml(value) {
@@ -197,6 +201,7 @@
   }
 
   function render() {
+    document.title = "ניצוץ, מדעים לכיתה " + gradeLabel(selectedGrade);
     const gradeLessons = lessonsForGrade(selectedGrade);
     if (!gradeLessons.length) {
       app.innerHTML = '<div class="empty-state">עדיין אין שיעורים לכיתה הזאת.</div>';
@@ -259,20 +264,30 @@
 
     document.querySelectorAll("[data-grade]").forEach(function (button) {
       button.addEventListener("click", function () {
-        selectedGrade = Number(button.dataset.grade);
+        const grade = Number(button.dataset.grade);
+        if (grade === 4 && window.SCIENCE_GRADE4_APP) {
+          window.SCIENCE_GRADE4_APP.chooseGrade(4);
+          return;
+        }
+        selectedGrade = 6;
+        try {
+          localStorage.setItem("nitzotz.selected-grade", "6");
+        } catch (error) {
+          showNotice("אפשר להמשיך ללמוד. בחירת הכיתה לא נשמרה בדפדפן הזה.");
+        }
         selectedLessonId = "";
         lessonSearch = "";
         selectedUnit = "";
         render();
       });
-      document.querySelectorAll("[data-unit]").forEach(function (button) {
-        button.addEventListener("click", function () {
-          selectedUnit = button.dataset.unit;
-          lessonSearch = "";
-          const firstLesson = gradeLessons.find(function (lesson) { return lesson.unit === selectedUnit; });
-          if (firstLesson) selectedLessonId = firstLesson.id;
-          render();
-        });
+    });
+    document.querySelectorAll("[data-unit]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        selectedUnit = button.dataset.unit;
+        lessonSearch = "";
+        const firstLesson = gradeLessons.find(function (lesson) { return lesson.unit === selectedUnit; });
+        if (firstLesson) selectedLessonId = firstLesson.id;
+        render();
       });
     });
     const searchInput = document.getElementById("lesson-search");
@@ -327,6 +342,7 @@
     const lesson = currentLesson();
     const container = document.getElementById("lesson-content");
     if (!lesson || !container) return;
+    document.title = lesson.title + " — ניצוץ";
     if (window.speechSynthesis) window.speechSynthesis.cancel();
     const result = savedResult(lesson.id);
     const gradeIndex = lessonsForGrade(selectedGrade).indexOf(lesson) + 1;
@@ -913,8 +929,40 @@
       return;
     }
     lessons = window.SCIENCE_LESSONS;
+    if (window.SCIENCE_GRADE4_APP && window.SCIENCE_GRADE4_APP.shouldStart()) {
+      window.SCIENCE_GRADE4_APP.start();
+      return;
+    }
+    startGrade6();
+  }
+
+  function startGrade6() {
+    selectedGrade = 6;
+    selectedLessonId = "";
+    lessonSearch = "";
+    selectedUnit = "";
+    activeTab = "study";
+    try {
+      localStorage.setItem("nitzotz.selected-grade", "6");
+    } catch (error) {
+      storageWarning = "אפשר להמשיך ללמוד. בחירת הכיתה לא נשמרה בדפדפן הזה.";
+    }
+    const brand = document.querySelector(".brand");
+    if (brand && !brand.dataset.legacyBound) {
+      brand.addEventListener("click", function (event) {
+        if (window.SCIENCE_GRADE4_APP && window.SCIENCE_GRADE4_APP.shouldStart()) return;
+        event.preventDefault();
+        if (window.location.hash !== "#/g/6") {
+          history.replaceState(null, "", "#/g/6");
+        }
+        render();
+      });
+      brand.dataset.legacyBound = "true";
+    }
     render();
   }
+
+  window.SCIENCE_LEGACY_APP = { startGrade6: startGrade6 };
 
   start();
 }());
