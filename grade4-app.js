@@ -15,15 +15,15 @@
   let searchQuery = "";
   let selectedTopicId = "";
   let teacherView = false;
-  let draftAnswers = {};
   let selectedMatches = { term: "", example: "" };
   let pendingFocus = "";
   let lastRenderedHash = "";
 
   function emptyState() {
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       lessons: {},
+      topics: {},
       lastLessonId: ""
     };
   }
@@ -91,6 +91,7 @@
       "UNIT.05", "UNIT.06", "UNIT.07", "UNIT.08", "UNIT.09", "UNIT.10", "UNIT.11",
       "UNIT.12", "UNIT.13", "UNIT.14", "UNIT.15", "UNIT.16", "UNIT.17", "UNIT.18",
       "UNIT.21",
+      "UNIT.22", "UNIT.23",
       "UNIT.19", "UNIT.20", "STEP.01", "STEP.02", "STEP.03", "STEP.04", "STEP.05",
       "STEP.06", "STEP.07", "STEP.08", "STEP.09", "STEP.10", "STEP.11", "STEP.12",
       "STEP.13", "STEP.14", "STEP.15", "STEP.16", "STEP.17", "STEP.18", "STEP.19",
@@ -131,6 +132,14 @@
       }
       lessonsById[lesson.id] = lesson;
     });
+    if (spec.topics.some(function (topic) {
+      const questions = unitQuizQuestions(topic.id);
+      return questions.length !== 8 || questions.some(function (question) {
+        return question.options.length !== 3 || question.correct < 0;
+      });
+    })) {
+      return "The Grade 4 unit quizzes are incomplete.";
+    }
     return invalidRecord;
   }
 
@@ -153,10 +162,30 @@
 
   function validState(value) {
     if (!value || typeof value !== "object" || Array.isArray(value) ||
-        value.schemaVersion !== 2 || !value.lessons ||
+        [2, 3].indexOf(value.schemaVersion) === -1 || !value.lessons ||
         typeof value.lessons !== "object" || Array.isArray(value.lessons) ||
         typeof value.lastLessonId !== "string" ||
         (value.lastLessonId && !lessonsById[value.lastLessonId])) return false;
+    if (value.schemaVersion === 3 && (!value.topics ||
+        typeof value.topics !== "object" || Array.isArray(value.topics) ||
+        !Object.keys(value.topics).every(function (topicId) {
+          const record = value.topics[topicId];
+          return topicsById[topicId] && record && typeof record === "object" &&
+            !Array.isArray(record) && record.quiz && typeof record.quiz === "object" &&
+            Array.isArray(record.quiz.answers) && record.quiz.answers.length === 8 &&
+            record.quiz.answers.every(function (answer) {
+              return Number.isInteger(answer) && answer >= -1 && answer <= 2;
+            }) && typeof record.quiz.submitted === "boolean" &&
+            Number.isInteger(record.quiz.score) && record.quiz.score >= 0 &&
+            record.quiz.score <= 8 && typeof record.completed === "boolean" &&
+            (!record.quiz.submitted || record.quiz.answers.every(function (answer) {
+              return answer >= 0;
+            })) && (!record.completed || (record.quiz.submitted &&
+              lessonsForTopic(topicId, false).every(function (lesson) {
+                return value.lessons[lesson.id] && value.lessons[lesson.id].status === "completed";
+              }))) &&
+            (record.completedAt === undefined || typeof record.completedAt === "string");
+        }))) return false;
     return Object.keys(value.lessons).every(function (lessonId) {
       const record = value.lessons[lessonId];
       const lesson = lessonsById[lessonId];
@@ -178,7 +207,8 @@
       });
       const challenge = record.challenge;
       return validTerms &&
-        Number.isInteger(record.stage) && record.stage >= 1 && record.stage <= 3 &&
+        Number.isInteger(record.stage) && record.stage >= 1 &&
+        record.stage <= (value.schemaVersion === 2 ? 3 : 2) &&
         Number.isInteger(record.gameAttempts) && record.gameAttempts >= 0 &&
         typeof record.gameSkipped === "boolean" &&
         typeof record.selfAssessed === "boolean" &&
@@ -193,7 +223,7 @@
         (!challenge.revealed || challenge.solved) &&
         Number.isInteger(challenge.selected) &&
         challenge.selected >= -1 && challenge.selected <= 2 &&
-        (record.status !== "completed" || challenge.solved) &&
+        !(value.schemaVersion === 2 && record.status === "completed" && !challenge.solved) &&
         (record.completedAt === undefined || typeof record.completedAt === "string") &&
         (record.migrated === undefined || typeof record.migrated === "boolean");
     });
@@ -237,7 +267,7 @@
       if (allCompleted && !hasAmbiguousSource && !hasSplitSource) {
         migrated.lessons[lessonId] = {
           status: "completed",
-          stage: 3,
+          stage: 2,
           terms: {},
           gameMatches: [],
           gameAttempts: 0,
@@ -264,6 +294,17 @@
     return migrated;
   }
 
+  function upgradeState(value) {
+    if (value.schemaVersion === 3) return value;
+    value.schemaVersion = 3;
+    value.topics = {};
+    Object.keys(value.lessons).forEach(function (lessonId) {
+      value.lessons[lessonId].stage = Math.min(value.lessons[lessonId].stage, 2);
+    });
+    saveState(value);
+    return value;
+  }
+
   function loadState() {
     let saved;
     try {
@@ -287,7 +328,7 @@
         storageWarning = text("ERR.07");
         return emptyState();
       }
-      return parsed;
+      return upgradeState(parsed);
     }
 
     let legacy = {};
@@ -379,9 +420,49 @@
     });
   }
 
+  function unitQuizQuestions(topicId) {
+    const lessons = lessonsForTopic(topicId, false);
+    const questions = lessons.map(function (lesson) {
+      return {
+        question: lesson.challenge.question,
+        options: lesson.challenge.options,
+        correct: ["A", "B", "C"].indexOf(lesson.challenge.correct),
+        explanation: lesson.challenge.explanation
+      };
+    });
+    const conceptQuestions = [];
+    lessons.forEach(function (lesson) {
+      lesson.concepts.forEach(function (concept) {
+        conceptQuestions.push({
+          question: "מה פירוש המושג ״" + concept.term + "״?",
+          options: lesson.concepts.map(function (item) { return item.definition; }),
+          correct: lesson.concepts.indexOf(concept),
+          explanation: "המושג " + concept.term + " פירושו: " + concept.definition
+        });
+      });
+    });
+    return questions.concat(conceptQuestions.slice(0, Math.max(0, 8 - questions.length)));
+  }
+
+  function topicRecord(topicId) {
+    let record = state.topics[topicId];
+    if (!record) {
+      record = {
+        quiz: {
+          answers: unitQuizQuestions(topicId).map(function () { return -1; }),
+          submitted: false,
+          score: 0
+        },
+        completed: false
+      };
+      state.topics[topicId] = record;
+    }
+    return record;
+  }
+
   function topicCompleted(topicId) {
-    const items = lessonsForTopic(topicId, false);
-    return items.length > 0 && items.every(completed);
+    const record = state.topics[topicId];
+    return Boolean(record && record.completed);
   }
 
   function topicProgressText(topicId) {
@@ -406,8 +487,10 @@
     if (hash === "#/g/6") return { type: "grade6" };
     let match = hash.match(/^#\/t\/(U\d{2})$/);
     if (match) return { type: "topic", topicId: match[1] };
+    match = hash.match(/^#\/q\/(U\d{2})$/);
+    if (match) return { type: "unit-quiz", topicId: match[1] };
     match = hash.match(/^#\/d\/(D\d{2})\/([1-3])$/);
-    if (match) return { type: "lesson", lessonId: match[1], step: Number(match[2]) };
+    if (match) return { type: "lesson", lessonId: match[1], step: Math.min(2, Number(match[2])) };
     return { type: "invalid" };
   }
 
@@ -419,6 +502,7 @@
   function routeHash(route) {
     if (route.type === "home") return "#/g/4";
     if (route.type === "topic") return "#/t/" + route.topicId;
+    if (route.type === "unit-quiz") return "#/q/" + route.topicId;
     return "#/d/" + route.lessonId + "/" + route.step;
   }
 
@@ -617,44 +701,62 @@
         escapeHtml(text("FIND.04")) + '</button></section>';
   }
 
-  function unfinishedTerms() {
+  function completedUnitConcepts() {
     const result = [];
     const seen = {};
-    allLessons().forEach(function (lesson) {
-      const record = state.lessons[lesson.id];
-      if (!lesson || !record || record.status === "not_started") return;
-      lesson.concepts.forEach(function (concept) {
-        const key = concept.term.toLocaleLowerCase("he").replace(/[\s\u200f\u200e]/g, "");
-        if (!record.terms[concept.key] && !seen[key]) {
-          seen[key] = true;
-          result.push({ lesson: lesson, concept: concept, stage: record.stage || 1 });
-        }
+    spec.topics.filter(function (topic) {
+      return topicCompleted(topic.id);
+    }).forEach(function (topic) {
+      lessonsForTopic(topic.id, false).forEach(function (lesson) {
+        lesson.concepts.forEach(function (concept) {
+          const key = concept.term.toLocaleLowerCase("he").replace(/[\s\u200f\u200e]/g, "");
+          if (!seen[key]) {
+            seen[key] = true;
+            result.push({ topic: topic, lesson: lesson, concept: concept });
+          }
+        });
       });
     });
     return result;
   }
 
   function renderVocabularyReview() {
-    const items = unfinishedTerms();
-    const visited = Object.keys(state.lessons).some(function (lessonId) {
-      return lessonsById[lessonId] && state.lessons[lessonId].status !== "not_started";
-    });
-    return '<details class="g4-vocabulary-review">' +
-      '<summary><span id="g4-vocabulary-review-title">' + escapeHtml(text("TERM.15")) +
-        '</span>' + (items.length ? '<small>' + escapeHtml(text("TERM.08")) + '</small>' : '') +
-      '</summary>' +
-      (!visited ? '<p>' + escapeHtml(text("TERM.12")) + '</p>' :
-        !items.length ? '<p>' + escapeHtml(text("TERM.11")) + '</p>' :
-          '<div class="g4-review-word-list">' + items.map(function (item) {
-            return '<button class="g4-review-word" type="button" data-route="#/d/' +
-              escapeHtml(item.lesson.id) + '/' + item.stage + '" aria-label="' +
-              escapeHtml(text("TERM.14", {
-                term: item.concept.term,
-                lesson: item.lesson.title
-              })) + '">' + escapeHtml(item.concept.term) +
-              '<span>' + escapeHtml(item.lesson.title) + '</span></button>';
-          }).join("") + '</div>') +
-      '</details>';
+    const items = completedUnitConcepts();
+    return '<section class="g4-vocabulary-review" aria-labelledby="g4-vocabulary-review-title">' +
+      '<h2 id="g4-vocabulary-review-title">' + escapeHtml(text("TERM.15")) + '</h2>' +
+      (!items.length ? '<p>' + escapeHtml(text("TERM.11")) + '</p>' :
+        '<div class="g4-review-word-list">' + items.map(function (item) {
+          return '<button class="g4-review-word" type="button" data-route="#/d/' +
+            escapeHtml(item.lesson.id) + '/1" aria-label="' +
+            escapeHtml(text("TERM.14", {
+              term: item.concept.term,
+              lesson: item.lesson.title
+            })) + '"><strong>' + escapeHtml(item.concept.term) + '</strong>' +
+            '<span>' + escapeHtml(item.concept.definition) + '</span>' +
+            '<small>' + escapeHtml(item.topic.title) + '</small></button>';
+        }).join("") + '</div>') +
+      '</section>';
+  }
+
+  function renderHomeContent() {
+    const query = searchQuery.trim();
+    return query || selectedTopicId ?
+      '<div id="grade4-home-content">' + renderSearchResults() + '</div>' :
+      '<div id="grade4-home-content">' +
+        '<section id="grade4-topic-overview" class="g4-topic-overview" aria-labelledby="g4-topics-heading">' +
+          '<div class="g4-section-heading"><div><h2 id="g4-topics-heading">' +
+            escapeHtml(text("HOME.11")) + '</h2>' +
+            '<p>' + escapeHtml(text("UNIT.05")) + '</p></div>' +
+            '<span class="g4-overall-count">' + escapeHtml(text("HOME.12", {
+              done: completedBaseCount(), total: baseLessons().length
+            })) + '</span></div>' +
+          '<div class="g4-topic-grid">' + renderTopicCards() + '</div>' +
+        '</section></div>';
+  }
+
+  function updateHomeContent() {
+    const container = document.getElementById("grade4-home-content");
+    if (container) container.outerHTML = renderHomeContent();
   }
 
   function renderHome() {
@@ -673,6 +775,14 @@
           '<p class="g4-eyebrow">' + escapeHtml(text("HOME.01")) + '</p>' +
           '<h1 id="g4-home-title" tabindex="-1">' + escapeHtml(text("HOME.02")) + '</h1>' +
           '<p>' + escapeHtml(text("HOME.03")) + '</p>' +
+          '<div class="g4-hero-search"><label class="sr-only" for="grade4-search">' +
+            escapeHtml(text("FIND.01")) + '</label>' +
+            '<input id="grade4-search" type="search" value="' + escapeHtml(searchQuery) +
+              '" placeholder="' + escapeHtml(text("FIND.02")) + '" autocomplete="off" ' +
+              'aria-controls="grade4-home-content">' +
+            '<button id="grade4-clear-search" class="g4-hero-clear" type="button" ' +
+              'data-action="clear-search" aria-label="' + escapeHtml(text("FIND.07")) +
+              '"' + (query ? "" : " hidden") + '>×</button></div>' +
           '<button id="g4-continue-button" class="g4-primary-button" type="button" data-route="' +
             "#/d/" + startLesson.id + "/" + startStep + '">' +
             escapeHtml(homeActionLabel(startLesson)) + ' <span aria-hidden="true">←</span></button>' +
@@ -682,13 +792,6 @@
         '</div>' +
         overallProgress() +
         '<div class="g4-home-toolbar">' +
-          '<label for="grade4-search">' + escapeHtml(text("FIND.01")) + '</label>' +
-          '<div class="g4-search-row"><input id="grade4-search" type="search" value="' +
-            escapeHtml(searchQuery) + '" placeholder="' + escapeHtml(text("FIND.02")) +
-            '" autocomplete="off" aria-controls="grade4-search-results">' +
-            (query ? '<button class="g4-icon-button" type="button" data-action="clear-search" aria-label="' +
-              escapeHtml(text("FIND.07")) + '">×</button>' : '') +
-          '</div>' +
           '<label for="grade4-topic-filter">' + escapeHtml(text("FIND.06")) + '</label>' +
           '<select id="grade4-topic-filter"><option value="">' +
             escapeHtml(text("FIND.06")) + '</option>' +
@@ -701,16 +804,7 @@
           '<button class="g4-switch-grade" type="button" data-action="switch-grade">' +
             escapeHtml(text("HOME.06")) + '</button>' +
         '</div>' +
-        (query || selectedTopicId ? '<div id="grade4-search-results">' + renderSearchResults() + '</div>' :
-          '<section class="g4-topic-overview" aria-labelledby="g4-topics-heading">' +
-            '<div class="g4-section-heading"><div><h2 id="g4-topics-heading">' +
-              escapeHtml(text("HOME.11")) + '</h2>' +
-              '<p>' + escapeHtml(text("UNIT.05")) + '</p></div>' +
-              '<span class="g4-overall-count">' + escapeHtml(text("HOME.12", {
-                done: completedBaseCount(), total: baseLessons().length
-              })) + '</span></div>' +
-            '<div class="g4-topic-grid">' + renderTopicCards() + '</div>' +
-          '</section>') +
+        renderHomeContent() +
         renderVocabularyReview() +
         '<p class="g4-book-link"><a href="https://edu.kinbooks.co.il/book/%D7%9E%D7%A1%D7%A2-%D7%9E%D7%93%D7%A2-%D7%93" target="_blank" rel="noopener noreferrer">' +
           escapeHtml(text("HOME.13")) + '</a></p>' +
@@ -728,8 +822,9 @@
     const base = lessonsForTopic(topic.id, false);
     const optional = lessonsForTopic(topic.id, true);
     const done = base.filter(completed).length;
-    const optionalDone = completedOptionalCount(topic.id);
-    const allDone = base.length > 0 && done === base.length;
+    const allSubtopicsDone = base.length > 0 && done === base.length;
+    const unitDone = topicCompleted(topic.id);
+    const unitTitle = topic.title.replace(/[?؟]+$/, "");
     app.innerHTML =
       '<section class="g4-topic-page">' +
         '<nav class="g4-page-nav" aria-label="' + escapeHtml(text("HOME.11")) + '">' +
@@ -740,24 +835,12 @@
         overallProgress() +
         '<header class="g4-topic-header">' +
           '<span class="g4-topic-icon" aria-hidden="true">' + svgIcon(topic.id) + '</span>' +
-          '<h1 id="g4-topic-title" tabindex="-1">' + escapeHtml(topic.title) + '</h1>' +
-          '<p class="g4-topic-opening">' + escapeHtml(topic.opening) + '</p>' +
-          '<p class="g4-topic-progress">' + escapeHtml(topicProgressText(topic.id)) +
-                ' · ' + escapeHtml(allDone ? text("UNIT.06") : done ? text("UNIT.08") : text("UNIT.07")) +
-                '</p>' +
-          (optional.length ? '<p class="g4-enrichment-count">' +
-            escapeHtml(text("UNIT.18", { done: optionalDone, total: optional.length })) + '</p>' : '') +
+          '<h1 id="g4-topic-title" tabindex="-1">' +
+            escapeHtml(text("UNIT.22", { topic: unitTitle })) + '</h1>' +
         '</header>' +
-        '<section class="g4-topic-summary" aria-labelledby="g4-summary-title">' +
-          '<h2 id="g4-summary-title" tabindex="-1">' +
-            escapeHtml(text("UNIT.09", { topic: topic.title.replace(/[?؟]+$/, "") })) + '</h2>' +
-          '<p>' + escapeHtml(topic.summary) + '</p>' +
-          '<h3>' + escapeHtml(text("UNIT.10")) + '</h3>' +
-          '<p>' + escapeHtml(topic.endQuestion) + '</p>' +
-        '</section>' +
         '<section class="g4-lesson-list g4-topic-subtopics" aria-labelledby="g4-base-lessons">' +
           '<div class="g4-section-heading"><h2 id="g4-base-lessons">' +
-            escapeHtml(text("UNIT.21")) + '</h2>' +
+            escapeHtml(text("UNIT.23", { topic: unitTitle })) + '</h2>' +
             '<span>' + escapeHtml(text("UNIT.02", { done: done, total: base.length })) + '</span></div>' +
           '<div class="g4-subtopic-grid">' + base.map(function (lesson, index) {
             return lessonRouteButton(lesson, index, base.length);
@@ -770,14 +853,62 @@
             '</span></div><div class="g4-subtopic-grid">' + optional.map(function (lesson, index) {
               return lessonRouteButton(lesson, index, optional.length);
             }).join("") + '</div></section>' : '') +
-        (allDone ? '<aside class="g4-topic-complete" role="status">' +
-          '<strong>' + escapeHtml(text("UNIT.06")) + '</strong>' +
-          '<p>' + escapeHtml(text("UNIT.16")) + '</p>' +
-          '<button class="g4-text-button" type="button" data-action="topic-summary">' +
-            escapeHtml(text("UNIT.15")) + '</button></aside>' : '') +
+        (allSubtopicsDone ? '<aside class="g4-topic-complete" role="status">' +
+          '<strong>' + escapeHtml(unitDone ? text("UNIT.06") : text("UNIT.16")) + '</strong>' +
+          (!unitDone ? '<p>כל תתי־הנושאים הושלמו! עכשיו אפשר לענות על חידון היחידה.</p>' : '') +
+          '<button class="g4-primary-button" type="button" data-route="#/q/' +
+            escapeHtml(topic.id) + '">' +
+            escapeHtml(unitDone ? "לצפייה בחידון היחידה" : "מתחילים את חידון היחידה") +
+            ' ←</button></aside>' : '') +
       '</section>';
     showStorageNotice();
     focusAfterRender(pendingFocus || "g4-topic-title");
+  }
+
+  function renderUnitQuiz(topic) {
+    const record = topicRecord(topic.id);
+    const questions = unitQuizQuestions(topic.id);
+    const unitTitle = topic.title.replace(/[?؟]+$/, "");
+    const quiz = record.quiz;
+    app.innerHTML =
+      '<section class="g4-unit-quiz-page">' +
+        '<nav class="g4-page-nav"><button class="g4-text-button" type="button" data-route="#/t/' +
+          escapeHtml(topic.id) + '">← חזרה ליחידה</button></nav>' +
+        overallProgress() +
+        '<header class="g4-unit-quiz-header"><p class="g4-eyebrow">סיכום היחידה</p>' +
+          '<h1 id="g4-unit-quiz-title" tabindex="-1">חידון יחידת ' +
+          escapeHtml(unitTitle) + '</h1><p>ענו על 8 שאלות אמריקאיות על כל מה שחקרתם ביחידה.</p>' +
+        '</header>' +
+        '<form class="g4-unit-quiz" id="g4-unit-quiz-form">' +
+          questions.map(function (question, questionIndex) {
+            const correctAnswer = question.options[question.correct];
+            const answerPunctuation = /[.!?؟]$/.test(correctAnswer) ? " " : ". ";
+            return '<fieldset class="g4-unit-quiz-question"><legend><span>' +
+              (questionIndex + 1) + '</span>' + escapeHtml(question.question) + '</legend>' +
+              question.options.map(function (option, optionIndex) {
+                const checked = quiz.answers[questionIndex] === optionIndex;
+                return '<label class="g4-quiz-option"><input type="radio" name="unit-quiz-' +
+                  questionIndex + '" value="' + optionIndex + '" data-unit-quiz-answer="' +
+                  questionIndex + '"' + (checked ? ' checked' : '') +
+                  (quiz.submitted ? ' disabled' : '') + '><span>' + escapeHtml(option) +
+                  '</span></label>';
+              }).join("") +
+              (quiz.submitted ? '<p class="g4-unit-quiz-explanation">' +
+                (quiz.answers[questionIndex] === question.correct ? '✓ ' :
+                  'התשובה הנכונה: ' + escapeHtml(correctAnswer) + answerPunctuation) +
+                escapeHtml(question.explanation) + '</p>' : '') +
+              '</fieldset>';
+          }).join("") +
+          '<p class="g4-unit-quiz-feedback" role="status" aria-live="polite">' +
+            (quiz.submitted ? 'עניתם נכון על ' + quiz.score + ' מתוך 8 שאלות.' : '') +
+          '</p>' +
+          (!quiz.submitted ? '<button class="g4-primary-button" type="button" ' +
+            'data-action="submit-unit-quiz">בדיקת החידון</button>' :
+            record.completed ? '<p class="g4-completion-message">היחידה הושלמה! כל הכבוד!</p>' :
+              '<button class="g4-primary-button" type="button" data-action="finish-unit">' +
+                'סיימתי את היחידה ✓</button>') +
+        '</form></section>';
+    focusAfterRender(pendingFocus || "g4-unit-quiz-title");
   }
 
   function lessonNumber(lesson) {
@@ -799,7 +930,7 @@
   }
 
   function stageTabs(lesson, step) {
-    const labels = [text("STEP.01"), text("STEP.02"), text("STEP.03")];
+    const labels = [text("STEP.01"), text("STEP.02")];
     return '<nav class="g4-step-nav" aria-label="' + escapeHtml(text("STEP.11")) + '">' +
       labels.map(function (label, index) {
         const number = index + 1;
@@ -850,7 +981,6 @@
   function renderExplanations(lesson) {
     return '<section class="g4-explanations" aria-label="' + escapeHtml(text("STEP.11")) +
       '" data-speech-root>' +
-      '<p class="g4-opening-question">' + escapeHtml(lesson.opening) + '</p>' +
       lesson.explanations.map(function (paragraph, index) {
         return '<article class="g4-explanation-card"><span aria-hidden="true">' +
           (index + 1) + '</span><p>' + escapeHtml(paragraph) + '</p></article>';
@@ -906,12 +1036,10 @@
 
   function renderStageOne(lesson, record) {
     return '<section class="g4-stage-content" id="g4-step-content" tabindex="-1">' +
-      '<div class="g4-stage-heading"><p class="g4-eyebrow">' +
-        escapeHtml(text("STEP.18")) + '</p><h2>' + escapeHtml(lesson.title) +
-        '</h2><button class="g4-audio-button" type="button" data-action="read-aloud">' +
-          escapeHtml(text("AUDIO.01")) + '</button><p class="g4-audio-status" role="status" ' +
-          'aria-live="polite"></p></div>' +
-      renderExplanations(lesson) + renderConcepts(lesson, record) +
+      renderExplanations(lesson) +
+      '<section class="g4-lesson-opening" data-speech-root><strong>בואו נתחיל</strong><p>' +
+        escapeHtml(lesson.opening) + '</p></section>' +
+      renderConcepts(lesson, record) +
       '<div class="g4-stage-actions"><button class="g4-primary-button" type="button" ' +
         'data-route="#/d/' + escapeHtml(lesson.id) + '/2">' + escapeHtml(text("STEP.05")) +
         ' ←</button></div></section>';
@@ -919,116 +1047,13 @@
 
   function renderStageTwo(lesson, record) {
     return '<section class="g4-stage-content" id="g4-step-content" tabindex="-1">' +
-      '<div class="g4-stage-heading"><p class="g4-eyebrow">' +
-        escapeHtml(text("STEP.13")) + '</p><h2>' + escapeHtml(lesson.title) +
-        '</h2><button class="g4-audio-button" type="button" data-action="read-aloud">' +
-          escapeHtml(text("AUDIO.01")) + '</button><p class="g4-audio-status" role="status" ' +
-          'aria-live="polite"></p></div>' +
       '<section class="g4-activity-card" data-speech-root><h3>' +
         escapeHtml(text("STEP.13")) + '</h3><p>' + escapeHtml(lesson.task.activity) +
         '</p></section>' + renderMatchingGame(lesson, record) +
       '<div class="g4-stage-actions"><button class="g4-secondary-button" type="button" ' +
         'data-route="#/d/' + escapeHtml(lesson.id) + '/1">' + escapeHtml(text("STEP.07")) +
-        '</button><button class="g4-primary-button" type="button" data-route="#/d/' +
-        escapeHtml(lesson.id) + '/3">' + escapeHtml(text("STEP.06")) + ' ←</button></div>' +
-      '</section>';
-  }
-
-  function quizFeedback(lesson, record) {
-    const challenge = lesson.challenge;
-    const answer = challenge.options[["A", "B", "C"].indexOf(challenge.correct)];
-    const quiz = record.challenge;
-    if (quiz.solved && quiz.revealed) {
-      return text("QUIZ.06", { correct: answer, why: challenge.explanation });
-    }
-    if (quiz.solved) return text("QUIZ.04", { why: challenge.explanation });
-    if (quiz.attempts > 0) return text("QUIZ.05", { hint: challenge.hint });
-    if (quiz.selected >= 0) return text("QUIZ.18");
-    return "";
-  }
-
-  function renderChallenge(lesson, record) {
-    const challenge = lesson.challenge;
-    const result = record.challenge;
-    return '<section class="g4-challenge" aria-labelledby="g4-challenge-title">' +
-      '<h3 id="g4-challenge-title" tabindex="-1">' + escapeHtml(text("QUIZ.01")) + '</h3>' +
-      '<fieldset><legend>' + escapeHtml(challenge.question) + '</legend>' +
-      challenge.options.map(function (option, index) {
-        const key = ["A", "B", "C"][index];
-        return '<label class="g4-quiz-option"><input type="radio" name="challenge-option" ' +
-          'value="' + key + '"' + (result.selected === index ? " checked" : "") +
-          '><span>' + escapeHtml(option) + '</span></label>';
-      }).join("") +
-      '</fieldset><div class="g4-quiz-actions">' +
-        '<button class="g4-primary-button" type="button" data-action="check-answer">' +
-          escapeHtml(text("QUIZ.02")) + '</button>' +
-        (result.attempts > 0 && !result.solved ?
-          '<button class="g4-secondary-button" type="button" data-action="retry">' +
-            escapeHtml(text("QUIZ.07")) + '</button>' +
-          '<button class="g4-text-button" type="button" data-action="reveal">' +
-            escapeHtml(text("QUIZ.08")) + '</button>' : '') +
-      '</div><p class="g4-quiz-feedback" role="status" aria-live="polite">' +
-        escapeHtml(quizFeedback(lesson, record)) + '</p></section>';
-  }
-
-  function nextLessonAfter(lesson) {
-    const course = allLessons();
-    const index = course.indexOf(lesson);
-    for (let nextIndex = index + 1; nextIndex < course.length; nextIndex += 1) {
-      if (!course[nextIndex].optional && !completed(course[nextIndex])) return course[nextIndex];
-    }
-    return baseLessons().find(function (item) { return !completed(item); }) ||
-      allLessons().find(function (item) { return item.optional && !completed(item); }) || null;
-  }
-
-  function renderStageThree(lesson, record) {
-    const completedMessage = completed(lesson);
-    const next = nextLessonAfter(lesson);
-    return '<section class="g4-stage-content" id="g4-step-content" tabindex="-1">' +
-      '<div class="g4-stage-heading"><p class="g4-eyebrow">' +
-        escapeHtml(text("STEP.03")) + '</p><h2>' + escapeHtml(text("QUIZ.09")) +
-        '</h2><button class="g4-audio-button" type="button" data-action="read-aloud">' +
-          escapeHtml(text("AUDIO.01")) + '</button><p class="g4-audio-status" role="status" ' +
-          'aria-live="polite"></p></div>' +
-      renderChallenge(lesson, record) +
-      '<section class="g4-open-question" data-speech-root><h3>' +
-        escapeHtml(text("QUIZ.09")) + '</h3><p>' + escapeHtml(lesson.task.openQuestion) +
-        '</p><p>' + escapeHtml(text("QUIZ.10")) + '</p>' +
-        '<label for="g4-final-draft-' + escapeHtml(lesson.id) + '">' +
-          escapeHtml(text("QUIZ.11")) + '</label>' +
-        '<textarea class="g4-answer-draft" id="g4-final-draft-' + escapeHtml(lesson.id) +
-          '" maxlength="300" data-draft-answer placeholder="' +
-          escapeHtml(text("ERR.06")) + '">' + escapeHtml(draftAnswers[lesson.id] || "") +
-          '</textarea><p class="g4-char-count" data-char-count aria-live="polite">' +
-          escapeHtml(text("QUIZ.15", { remaining: Math.max(0, 300 -
-            (draftAnswers[lesson.id] || "").length) })) + '</p>' +
-        '<button class="g4-text-button" type="button" data-action="sample-answer" ' +
-          'aria-expanded="false">' + escapeHtml(text("QUIZ.12")) + '</button>' +
-        '<div class="g4-sample-answer" data-sample-answer hidden><strong>' +
-          escapeHtml(text("QUIZ.17")) + '</strong><p>' +
-          escapeHtml(lesson.task.sampleAnswer) + '</p><p>' +
-          escapeHtml(text("QUIZ.13")) + '</p></div></section>' +
-      '<label class="g4-self-check"><input type="checkbox" data-self-assess' +
-        (record.selfAssessed ? " checked" : "") + '><span><strong>' +
-        escapeHtml(text("TERM.10")) + '</strong>' +
-        escapeHtml(lesson.task.selfEvaluation) + '</span></label>' +
-      (lesson.concepts.some(function (concept) { return !record.terms[concept.key]; }) ?
-        '<p class="g4-unfinished-terms">' + escapeHtml(text("TERM.07")) + '</p>' :
-        '<p class="g4-term-feedback">' + escapeHtml(text("TERM.06")) + '</p>') +
-      (completedMessage ? '<p class="g4-completion-message" role="status">' +
-        escapeHtml(text("STEP.10")) + '</p>' : '') +
-      '<div class="g4-stage-actions"><button class="g4-secondary-button" type="button" ' +
-        'data-route="#/d/' + escapeHtml(lesson.id) + '/2">' + escapeHtml(text("STEP.07")) +
         '</button><button class="g4-primary-button" type="button" data-action="finish-lesson">' +
-        escapeHtml(completedMessage ? text("STEP.14") : text("STEP.08")) + '</button></div>' +
-      '<p class="g4-finish-feedback" role="status" aria-live="polite"></p>' +
-      (completedMessage && next ? '<button class="g4-next-lesson" type="button" data-route="#/d/' +
-        escapeHtml(next.id) + '/1">' + escapeHtml(text(next.optional ? "UNIT.03" : "STEP.09")) + ' · ' +
-        escapeHtml(next.title) + '</button>' :
-        completedMessage ? '<button class="g4-next-lesson" type="button" data-route="#/g/4">' +
-          escapeHtml(text("STEP.16")) + '</button>' : '') +
-      (completedMessage ? '<button class="g4-text-button" type="button" data-route="#/d/' +
-        escapeHtml(lesson.id) + '/1">' + escapeHtml(text("STEP.19")) + '</button>' : '') +
+        escapeHtml(completed(lesson) ? text("STEP.14") : text("STEP.08")) + ' ✓</button></div>' +
       '</section>';
   }
 
@@ -1070,6 +1095,21 @@
         escapeHtml(text("TEACH.05")) + '</button></section>';
   }
 
+  function renderCourseSidebar(currentTopicId) {
+    return '<aside class="g4-course-sidebar" aria-label="יחידות הלימוד">' +
+        '<h2>יחידות הלימוד</h2><nav>' +
+        spec.topics.map(function (topic) {
+          return '<button class="g4-course-sidebar-topic' +
+            (topic.id === currentTopicId ? ' is-current' : '') +
+            '" type="button" data-route="#/t/' + escapeHtml(topic.id) +
+            '"' + (topic.id === currentTopicId ? ' aria-current="location"' : '') + '>' +
+            '<span aria-hidden="true">' + svgIcon(topic.id) + '</span>' +
+            '<strong>' + escapeHtml(topic.title) + '</strong>' +
+            (topicCompleted(topic.id) ? '<span aria-label="היחידה הושלמה">✓</span>' : '') +
+            '</button>';
+        }).join("") + '</nav></aside>';
+  }
+
   function renderLesson(lesson, step) {
     active = true;
     const record = lessonRecord(lesson.id);
@@ -1083,7 +1123,7 @@
     const position = lesson.optional ? "" :
       text("UNIT.17", { index: lessonNumber(lesson), total: baseLessons().length });
     app.innerHTML =
-      '<article class="g4-lesson-page">' +
+      '<div class="g4-lesson-layout"><article class="g4-lesson-page">' +
         '<nav class="g4-page-nav"><button id="g4-back-topic" class="g4-text-button" type="button" data-route="#/t/' +
           escapeHtml(topic.id) + '">' + escapeHtml(text("UNIT.12")) + '</button>' +
           '<button class="g4-switch-grade" type="button" data-action="switch-grade">' +
@@ -1093,15 +1133,17 @@
           escapeHtml(text("STEP.17")) + ' · ' + escapeHtml(position) +
           (lesson.optional ? ' · ' + escapeHtml(text("UNIT.04")) : '') + '</p>' +
           '<h1 id="g4-lesson-title" tabindex="-1">' + escapeHtml(lesson.title) + '</h1>' +
+          '<button class="g4-audio-button" type="button" data-action="read-aloud">' +
+            escapeHtml(text("AUDIO.01")) + '</button>' +
+          '<p class="g4-audio-status" role="status" aria-live="polite"></p>' +
           '<button class="g4-view-toggle" type="button" data-action="teacher-toggle">' +
             escapeHtml(text(teacherView ? "STEP.11" : "STEP.12")) + '</button></header>' +
         (teacherView ? renderTeacherPlan(lesson) :
           '<div class="g4-step-count">' +
             escapeHtml(text("STEP.04", { step: step })) + '</div>' +
             stageTabs(lesson, step) +
-            (step === 1 ? renderStageOne(lesson, record) :
-              step === 2 ? renderStageTwo(lesson, record) : renderStageThree(lesson, record))) +
-      '</article>';
+            (step === 1 ? renderStageOne(lesson, record) : renderStageTwo(lesson, record))) +
+      '</article>' + renderCourseSidebar(topic.id) + '</div>';
     showStorageNotice();
     focusAfterRender(pendingFocus || "g4-lesson-title");
   }
@@ -1133,6 +1175,17 @@
         return;
       }
       renderTopic(topic);
+    } else if (route.type === "unit-quiz") {
+      const topic = topicsById[route.topicId];
+      if (!topic) {
+        renderInvalidRoute(text("ERR.02"));
+        return;
+      }
+      if (!lessonsForTopic(topic.id, false).every(completed)) {
+        navigate({ type: "topic", topicId: topic.id }, "replace");
+        return;
+      }
+      renderUnitQuiz(topic);
     } else if (route.type === "lesson") {
       const lesson = lessonsById[route.lessonId];
       if (!lesson) {
@@ -1267,24 +1320,14 @@
     if (status) status.textContent = message;
   }
 
-  function showSampleAnswer(button) {
-    const section = button.parentNode.querySelector("[data-sample-answer]");
-    if (!section) return;
-    const willOpen = section.hidden;
-    section.hidden = !willOpen;
-    button.setAttribute("aria-expanded", String(willOpen));
-    button.textContent = text(willOpen ? "QUIZ.16" : "QUIZ.12");
-    if (willOpen) section.scrollIntoView({ block: "nearest" });
-  }
-
   function readVisibleStage() {
     const route = parseRoute(window.location.hash);
     const lesson = lessonsById[route.lessonId];
     if (!lesson) return "";
     const pieces = [lesson.title];
     if (route.step === 1) {
-      pieces.push(lesson.opening);
       pieces.push(lesson.explanations.join(" "));
+      pieces.push(lesson.opening);
       lesson.concepts.forEach(function (concept) {
         pieces.push(concept.term);
         const record = lessonRecord(lesson.id);
@@ -1342,50 +1385,55 @@
     window.speechSynthesis.speak(utterance);
   }
 
-  function checkAnswer() {
-    const route = parseRoute(window.location.hash);
-    const lesson = lessonsById[route.lessonId];
-    if (!lesson) return;
-    const record = lessonRecord(lesson.id);
-    const challenge = record.challenge;
-    if (challenge.selected < 0 || challenge.selected > 2) {
-      const feedback = app.querySelector(".g4-quiz-feedback");
-      if (feedback) feedback.textContent = text("QUIZ.03");
-      const firstOption = app.querySelector('input[name="challenge-option"]');
-      if (firstOption) firstOption.focus();
-      return;
-    }
-    const correctIndex = ["A", "B", "C"].indexOf(lesson.challenge.correct);
-    challenge.attempts = (challenge.attempts || 0) + 1;
-    if (challenge.selected === correctIndex) {
-      challenge.solved = true;
-      challenge.revealed = false;
-    } else if (challenge.attempts > 1) {
-      challenge.solved = true;
-      challenge.revealed = true;
-    }
-    saveState();
-    pendingFocus = "g4-challenge-title";
-    renderRoute();
-  }
-
   function finishLesson() {
     const route = parseRoute(window.location.hash);
     const lesson = lessonsById[route.lessonId];
     if (!lesson) return;
     const record = lessonRecord(lesson.id);
-    if (!record.challenge.solved) {
-      const feedback = app.querySelector(".g4-finish-feedback");
-      if (feedback) feedback.textContent = text("QUIZ.14");
-      const firstOption = app.querySelector('input[name="challenge-option"]');
-      if (firstOption) firstOption.focus();
-      return;
-    }
     record.status = "completed";
     record.completedAt = record.completedAt || new Date().toISOString();
     saveState();
-    pendingFocus = "g4-step-content";
+    const topic = topicsById[lesson.topicId];
+    if (lessonsForTopic(topic.id, false).every(completed)) {
+      navigate({ type: "unit-quiz", topicId: topic.id }, "push");
+    } else {
+      navigate({ type: "topic", topicId: topic.id }, "push");
+    }
+  }
+
+  function submitUnitQuiz() {
+    const route = parseRoute(window.location.hash);
+    if (route.type !== "unit-quiz") return;
+    const record = topicRecord(route.topicId);
+    const firstUnanswered = record.quiz.answers.indexOf(-1);
+    if (firstUnanswered !== -1) {
+      const feedback = app.querySelector(".g4-unit-quiz-feedback");
+      if (feedback) feedback.textContent = "ענו על כל השאלות לפני בדיקת החידון.";
+      const firstInput = app.querySelector('[data-unit-quiz-answer="' + firstUnanswered + '"]');
+      if (firstInput) firstInput.focus();
+      return;
+    }
+    const questions = unitQuizQuestions(route.topicId);
+    record.quiz.score = questions.reduce(function (score, question, index) {
+      return score + (record.quiz.answers[index] === question.correct ? 1 : 0);
+    }, 0);
+    record.quiz.submitted = true;
+    saveState();
+    pendingFocus = "g4-unit-quiz-title";
     renderRoute();
+  }
+
+  function finishUnit() {
+    const route = parseRoute(window.location.hash);
+    if (route.type !== "unit-quiz") return;
+    const record = topicRecord(route.topicId);
+    if (!record.quiz.submitted) return;
+    record.completed = true;
+    record.completedAt = record.completedAt || new Date().toISOString();
+    saveState();
+    selectedTopicId = "";
+    searchQuery = "";
+    navigate({ type: "home" }, "push");
   }
 
   function handleClick(event) {
@@ -1397,7 +1445,7 @@
     const routeButton = findClosest(event.target, "data-route");
     if (routeButton) {
       event.preventDefault();
-      const match = routeButton.dataset.route.match(/^#\/d\/(D\d{2})\/([1-3])$/);
+      const match = routeButton.dataset.route.match(/^#\/d\/(D\d{2})\/([1-2])$/);
       if (match) {
         const lesson = lessonsById[match[1]];
         if (lesson) {
@@ -1436,8 +1484,14 @@
       switchToGrade6();
     } else if (action === "clear-search") {
       searchQuery = "";
-      pendingFocus = "grade4-search";
-      renderRoute();
+      const input = document.getElementById("grade4-search");
+      if (input) {
+        input.value = "";
+        input.focus();
+      }
+      const clearButton = document.getElementById("grade4-clear-search");
+      if (clearButton) clearButton.hidden = true;
+      updateHomeContent();
     } else if (action === "all-topics") {
       selectedTopicId = "";
       searchQuery = "";
@@ -1448,6 +1502,10 @@
       matchSelection("term", actionButton.dataset.matchTerm);
     } else if (action === "match-example") {
       matchSelection("example", actionButton.dataset.matchExample);
+    } else if (action === "submit-unit-quiz") {
+      submitUnitQuiz();
+    } else if (action === "finish-unit") {
+      finishUnit();
     } else if (action === "skip-game") {
       const route = parseRoute(window.location.hash);
       const record = lessonRecord(route.lessonId);
@@ -1464,41 +1522,14 @@
       selectedMatches = { term: "", example: "" };
       saveState();
       renderRoute();
-    } else if (action === "sample-answer") {
-      showSampleAnswer(actionButton);
     } else if (action === "read-aloud") {
       readAloud(actionButton);
-    } else if (action === "check-answer") {
-      checkAnswer();
-    } else if (action === "retry") {
-      const route = parseRoute(window.location.hash);
-      const record = lessonRecord(route.lessonId);
-      record.challenge.selected = -1;
-      saveState();
-      pendingFocus = "g4-challenge-title";
-      renderRoute();
-    } else if (action === "reveal") {
-      const route = parseRoute(window.location.hash);
-      const lesson = lessonsById[route.lessonId];
-      if (!lesson) return;
-      const record = lessonRecord(lesson.id);
-      record.challenge.solved = true;
-      record.challenge.revealed = true;
-      saveState();
-      pendingFocus = "g4-challenge-title";
-      renderRoute();
     } else if (action === "finish-lesson") {
       finishLesson();
     } else if (action === "teacher-toggle") {
       teacherView = !teacherView;
       pendingFocus = teacherView ? "g4-teacher-title" : "g4-lesson-title";
       renderRoute();
-    } else if (action === "topic-summary") {
-      const summary = document.getElementById("g4-summary-title");
-      if (summary) {
-        summary.scrollIntoView({ block: "start" });
-        summary.focus({ preventScroll: true });
-      }
     } else if (action === "retry-load") {
       window.location.reload();
     }
@@ -1506,6 +1537,15 @@
 
   function handleChange(event) {
     const checkbox = event.target;
+    if (checkbox.hasAttribute("data-unit-quiz-answer")) {
+      const route = parseRoute(window.location.hash);
+      if (route.type !== "unit-quiz") return;
+      const record = topicRecord(route.topicId);
+      if (record.quiz.submitted) return;
+      record.quiz.answers[Number(checkbox.dataset.unitQuizAnswer)] = Number(checkbox.value);
+      saveState();
+      return;
+    }
     if (checkbox.id === "grade4-topic-filter") {
       selectedTopicId = checkbox.value;
       pendingFocus = "grade4-topic-filter";
@@ -1530,32 +1570,15 @@
       renderRoute();
       return;
     }
-    if (checkbox.name === "challenge-option") {
-      const route = parseRoute(window.location.hash);
-      const record = lessonRecord(route.lessonId);
-      record.challenge.selected = ["A", "B", "C"].indexOf(checkbox.value);
-      saveState();
-    }
   }
 
   function handleInput(event) {
     if (event.target.id === "grade4-search") {
       searchQuery = event.target.value;
-      const position = event.target.selectionStart;
-      pendingFocus = "grade4-search";
-      renderRoute();
-      const input = document.getElementById("grade4-search");
-      if (input) {
-        input.focus();
-        input.setSelectionRange(position, position);
-      }
-    } else if (event.target.hasAttribute("data-draft-answer")) {
-      const route = parseRoute(window.location.hash);
-      draftAnswers[route.lessonId] = event.target.value.slice(0, 300);
-      const count = app.querySelector("[data-char-count]");
-      if (count) count.textContent = text("QUIZ.15", {
-        remaining: Math.max(0, 300 - draftAnswers[route.lessonId].length)
-      });
+      const clearButton = document.getElementById("grade4-clear-search");
+      if (clearButton) clearButton.hidden = !searchQuery;
+      updateHomeContent();
+      if (window.location.hash) history.replaceState(captureView(), "", window.location.href);
     }
   }
 
