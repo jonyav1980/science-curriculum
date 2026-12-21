@@ -84,7 +84,8 @@
     const requiredMessages = [
       "HOME.02", "HOME.03", "HOME.04", "HOME.05", "HOME.06", "HOME.07", "HOME.08",
       "HOME.09", "HOME.10", "HOME.11", "HOME.12", "HOME.13", "HOME.14", "HOME.15",
-      "HOME.17", "HOME.18", "FIND.01", "FIND.02", "FIND.03", "FIND.04", "FIND.05",
+      "HOME.17", "HOME.18", "HOME.19", "HOME.20", "HOME.21", "HOME.22", "HOME.23",
+      "HOME.24", "FIND.01", "FIND.02", "FIND.03", "FIND.04", "FIND.05",
       "FIND.06", "FIND.07", "FIND.08", "UNIT.01", "UNIT.02", "UNIT.03", "UNIT.04",
       "UNIT.05", "UNIT.06", "UNIT.07", "UNIT.08", "UNIT.09", "UNIT.10", "UNIT.11",
       "UNIT.12", "UNIT.13", "UNIT.14", "UNIT.15", "UNIT.16", "UNIT.17", "UNIT.18",
@@ -571,6 +572,21 @@
       text("HOME.08") : text("HOME.07");
   }
 
+  function renderLearningGuide() {
+    const steps = ["HOME.21", "HOME.22", "HOME.23"];
+    return '<aside class="g4-learning-guide" aria-labelledby="g4-learning-guide-title">' +
+      '<header class="g4-learning-guide-header">' +
+        '<span class="g4-learning-guide-icon" aria-hidden="true">🧭</span>' +
+        '<div><h2 id="g4-learning-guide-title">' + escapeHtml(text("HOME.19")) + '</h2>' +
+        '<p>' + escapeHtml(text("HOME.20")) + '</p></div></header>' +
+      '<ol class="g4-learning-guide-steps">' + steps.map(function (key, index) {
+        return '<li><span class="g4-guide-step-number" aria-hidden="true">' +
+          (index + 1) + '</span><p>' + escapeHtml(text(key)) + '</p></li>';
+      }).join("") + '</ol>' +
+      '<p class="g4-learning-guide-note"><span aria-hidden="true">✨</span>' +
+        escapeHtml(text("HOME.24")) + '</p></aside>';
+  }
+
   function renderTopicCards() {
     return spec.topics.map(function (topic) {
       const items = lessonsForTopic(topic.id, false);
@@ -673,6 +689,7 @@
             '</p>' : '') +
         '</div>' +
         overallProgress() +
+        renderLearningGuide() +
         '<div class="g4-home-toolbar">' +
           '<label for="grade4-search">' + escapeHtml(text("FIND.01")) + '</label>' +
           '<div class="g4-search-row"><input id="grade4-search" type="search" value="' +
@@ -741,32 +758,32 @@
           (optional.length ? '<p class="g4-enrichment-count">' +
             escapeHtml(text("UNIT.18", { done: optionalDone, total: optional.length })) + '</p>' : '') +
         '</header>' +
+        '<section class="g4-lesson-list g4-topic-subtopics" aria-labelledby="g4-base-lessons">' +
+          '<div class="g4-section-heading"><h2 id="g4-base-lessons">' +
+            escapeHtml(text("UNIT.01")) + '</h2>' +
+            '<span>' + escapeHtml(text("UNIT.02", { done: done, total: base.length })) + '</span></div>' +
+          '<div class="g4-subtopic-grid">' + base.map(function (lesson, index) {
+            return lessonRouteButton(lesson, index, base.length);
+          }).join("") + '</div>' +
+        '</section>' +
+        (optional.length ? '<section class="g4-lesson-list g4-enrichment g4-topic-subtopics" aria-labelledby="g4-enrichment-title">' +
+          '<div class="g4-section-heading"><div><h2 id="g4-enrichment-title">' +
+            escapeHtml(text("UNIT.03")) + '</h2><p>' + escapeHtml(text("UNIT.05")) +
+            '</p></div><span class="g4-optional-label">' + escapeHtml(text("UNIT.04")) +
+            '</span></div><div class="g4-subtopic-grid">' + optional.map(function (lesson, index) {
+              return lessonRouteButton(lesson, index, optional.length);
+            }).join("") + '</div></section>' : '') +
         '<section class="g4-topic-summary" aria-labelledby="g4-summary-title">' +
           '<h2 id="g4-summary-title" tabindex="-1">' + escapeHtml(text("UNIT.09")) + '</h2>' +
           '<p>' + escapeHtml(topic.summary) + '</p>' +
           '<h3>' + escapeHtml(text("UNIT.10")) + '</h3>' +
           '<p>' + escapeHtml(topic.endQuestion) + '</p>' +
         '</section>' +
-        '<section class="g4-lesson-list" aria-labelledby="g4-base-lessons">' +
-          '<div class="g4-section-heading"><h2 id="g4-base-lessons">' +
-            escapeHtml(text("UNIT.01")) + '</h2>' +
-            '<span>' + escapeHtml(text("UNIT.02", { done: done, total: base.length })) + '</span></div>' +
-          base.map(function (lesson, index) {
-            return lessonRouteButton(lesson, index, base.length);
-          }).join("") +
-        '</section>' +
         (allDone ? '<aside class="g4-topic-complete" role="status">' +
           '<strong>' + escapeHtml(text("UNIT.06")) + '</strong>' +
           '<p>' + escapeHtml(text("UNIT.16")) + '</p>' +
           '<button class="g4-text-button" type="button" data-action="topic-summary">' +
             escapeHtml(text("UNIT.15")) + '</button></aside>' : '') +
-        (optional.length ? '<section class="g4-lesson-list g4-enrichment" aria-labelledby="g4-enrichment-title">' +
-          '<div class="g4-section-heading"><div><h2 id="g4-enrichment-title">' +
-            escapeHtml(text("UNIT.03")) + '</h2><p>' + escapeHtml(text("UNIT.05")) +
-            '</p></div><span class="g4-optional-label">' + escapeHtml(text("UNIT.04")) +
-            '</span></div>' + optional.map(function (lesson, index) {
-              return lessonRouteButton(lesson, index, optional.length);
-            }).join("") + '</section>' : '') +
       '</section>';
     showStorageNotice();
     focusAfterRender(pendingFocus || "g4-topic-title");
@@ -827,9 +844,11 @@
             '" data-concept-key="' + escapeHtml(concept.key) + '" aria-expanded="' + definitionOpen +
             '" aria-controls="g4-definition-' + escapeHtml(lesson.id + "-" + concept.key) + '">' +
             escapeHtml(definitionOpen ? text("TERM.04") : text("TERM.03")) + '</button>' +
-          '<p class="g4-concept-definition" id="g4-definition-' +
+          '<div class="g4-concept-definition" id="g4-definition-' +
             escapeHtml(lesson.id + "-" + concept.key) + '"' +
-            (definitionOpen ? "" : " hidden") + '>' + escapeHtml(concept.definition) + '</p>' +
+            (definitionOpen ? "" : " hidden") + '><p><strong>הגדרה:</strong> ' +
+            escapeHtml(concept.definition) + '</p><p><strong>דוגמה:</strong> ' +
+            escapeHtml(concept.example) + '</p></div>' +
         '</article>';
       }).join("") +
       '<p class="g4-term-feedback" aria-live="polite">' +
@@ -1050,7 +1069,8 @@
       '<section class="g4-teacher-card"><h3>' + escapeHtml(text("TEACH.03")) +
         '</h3><ul>' + lesson.concepts.map(function (concept) {
           return '<li><strong>' + escapeHtml(concept.term) + ':</strong> ' +
-            escapeHtml(concept.definition) + '</li>';
+            escapeHtml(concept.definition) + ' <strong>לדוגמה:</strong> ' +
+            escapeHtml(concept.example) + '</li>';
         }).join("") + '<li><strong>' + escapeHtml(correctAnswer) + ':</strong> ' +
         escapeHtml(lesson.challenge.explanation) + '</li><li>' +
         escapeHtml(lesson.task.sampleAnswer) + '</li></ul></section>' +
@@ -1276,7 +1296,9 @@
       lesson.concepts.forEach(function (concept) {
         pieces.push(concept.term);
         const record = lessonRecord(lesson.id);
-        if (record.terms["open_" + concept.key]) pieces.push(concept.definition);
+        if (record.terms["open_" + concept.key]) {
+          pieces.push("הגדרה", concept.definition, "דוגמה", concept.example);
+        }
       });
     } else if (route.step === 2) {
       pieces.push(lesson.task.activity);

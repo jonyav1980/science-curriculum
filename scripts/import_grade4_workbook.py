@@ -10,6 +10,15 @@ from xml.etree import ElementTree
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = ROOT / "specs" / "input"
 OUTPUT = ROOT / "data" / "grade4-spec.js"
+EDITORIAL_OVERRIDES = {
+    "UNIT.09": "מה נלמד?",
+    "HOME.19": "איך מתקדמים?",
+    "HOME.20": "המטרה שלכם: לסיים את כל יחידות הלימוד!",
+    "HOME.21": "בוחרים יחידה שמעניינת אתכם.",
+    "HOME.22": "בכל יחידה יש כמה תתי־יחידות (שיעורים).",
+    "HOME.23": "בסוף כל תת־יחידה חובה ללחוץ על ״סיימתי את השיעור״ כדי לסמן שהשלמתם אותה.",
+    "HOME.24": "שיעורי העשרה הם לבחירה — אפשר להמשיך לחקור מעבר לשיעורי הבסיס.",
+}
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 DOC_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 PACKAGE_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships"
@@ -251,6 +260,7 @@ def build_data(sheets):
         if key in interface:
             fail(f"Duplicate interface key: {key}")
         interface[key] = required(row, "הנוסח באתר", key)
+    interface.update(EDITORIAL_OVERRIDES)
 
     legacy_mapping = []
     seen_mapping_pairs = set()

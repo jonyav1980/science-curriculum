@@ -349,6 +349,26 @@ a { color: inherit; }
 .g4-progress-heading { display: flex; justify-content: space-between; gap: 10px; font-size: .84rem; }
 .g4-progress-heading span { color: var(--muted); font-weight: 800; }
 .g4-progress progress { display: block; width: 100%; height: 10px; margin-top: 8px; accent-color: var(--green); }
+.g4-learning-guide {
+  margin: 14px 0 20px;
+  padding: 18px;
+  border: 1px solid #e4dcf4;
+  border-radius: 20px;
+  background: linear-gradient(125deg, #fff8df, #f3efff 62%, #ecf9fb);
+  box-shadow: 0 8px 20px rgba(48, 39, 93, .06);
+}
+.g4-learning-guide-header { display: flex; align-items: center; gap: 12px; }
+.g4-learning-guide-icon { display: grid; width: 43px; height: 43px; flex: 0 0 auto; place-items: center; border-radius: 14px; background: #fff; font-size: 1.45rem; }
+.g4-learning-guide-header h2 { margin: 0; color: #3e3479; font-size: 1.08rem; }
+.g4-learning-guide-header p { margin: 3px 0 0; color: #5c4a20; font-size: .92rem; font-weight: 900; line-height: 1.5; }
+.g4-learning-guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.g4-learning-guide-steps li { display: flex; align-items: flex-start; gap: 9px; min-width: 0; padding: 11px; border: 1px solid #ebe6f3; border-radius: 14px; background: #ffffffd9; }
+.g4-guide-step-number { display: grid; width: 27px; height: 27px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: #6554c0; color: #fff; font-size: .8rem; font-weight: 900; }
+.g4-learning-guide-steps li:nth-child(2) .g4-guide-step-number { background: #2a9bac; }
+.g4-learning-guide-steps li:nth-child(3) .g4-guide-step-number { background: #ed7669; }
+.g4-learning-guide-steps p { margin: 1px 0 0; color: #434b60; font-size: .82rem; font-weight: 750; line-height: 1.55; }
+.g4-learning-guide-note { display: flex; align-items: flex-start; gap: 7px; margin: 11px 0 0; color: #59566c; font-size: .76rem; line-height: 1.5; }
+.g4-learning-guide-note span { flex: 0 0 auto; }
 .g4-grade-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 20px 0; }
 .g4-grade-choice h2 { grid-column: 1 / -1; margin: 0 0 2px; font-size: 1.13rem; }
 .g4-grade-button {
@@ -463,6 +483,14 @@ a { color: inherit; }
 .g4-topic-summary h3 { margin: 14px 0 4px; font-size: .9rem; }
 .g4-topic-summary p { margin: 0; color: #4b5265; font-size: .9rem; line-height: 1.7; }
 .g4-lesson-list { margin: 20px 0; }
+.g4-topic-subtopics { margin: 12px 0 18px; }
+.g4-subtopic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); max-width: 800px; gap: 10px; }
+.g4-subtopic-grid .g4-lesson-card { width: 100%; min-height: 0; aspect-ratio: 1 / 1; flex-direction: column; justify-content: space-between; gap: 4px; margin: 0; padding: 8px; text-align: center; }
+.g4-subtopic-grid .g4-lesson-icon { width: 32px; height: 32px; align-self: center; border-radius: 11px; }
+.g4-subtopic-grid .g4-lesson-copy { flex: 1; text-align: center; }
+.g4-subtopic-grid .g4-lesson-copy strong { display: -webkit-box; overflow: hidden; font-size: .78rem; line-height: 1.3; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.g4-subtopic-grid .g4-lesson-meta { margin-bottom: 2px; font-size: .62rem; line-height: 1.3; }
+.g4-subtopic-grid .g4-lesson-action { font-size: .66rem; white-space: normal; }
 .g4-lesson-card { display: flex; width: 100%; min-height: 73px; gap: 12px; align-items: center; margin: 7px 0; padding: 11px 13px; border: 1px solid #e6e0ef; border-radius: 15px; background: #fff; color: var(--ink); text-align: right; box-shadow: 0 5px 15px rgba(54, 46, 91, .04); }
 .g4-lesson-card:hover { border-color: #a89be1; background: #faf8ff; }
 .g4-lesson-card.is-done { border-color: #acd8b7; background: #f1fbf3; }
@@ -510,6 +538,8 @@ a { color: inherit; }
 .g4-concept-check input, .g4-self-check input { width: 19px; height: 19px; accent-color: var(--green); }
 .g4-concept-card .g4-text-button { grid-column: 2; grid-row: 1; font-size: .75rem; }
 .g4-concept-definition { grid-column: 1 / -1; margin: 2px 0 0; color: #4b5265; font-size: .88rem; line-height: 1.65; }
+.g4-concept-definition p { margin: 0; }
+.g4-concept-definition p + p { margin-top: 5px; }
 .g4-term-count, .g4-game-count { padding: 5px 9px; border-radius: 99px; background: #e8f8fb; color: #277b89 !important; white-space: nowrap; }
 .g4-term-feedback { margin: 8px 0 0; color: #4d5e59; font-size: .8rem; }
 .g4-activity-card, .g4-open-question { padding: 15px; border: 1px solid #e4dff0; border-radius: 16px; background: linear-gradient(135deg, #fff, #f8f6ff); }
@@ -575,6 +605,8 @@ a { color: inherit; }
 @media (max-width: 560px) {
   .g4-hero { padding: 23px 20px; border-radius: 21px; }
   .g4-hero > p:not(.g4-eyebrow) { margin: 8px 0 12px; font-size: .93rem; }
+  .g4-learning-guide { padding: 14px; }
+  .g4-learning-guide-steps { grid-template-columns: 1fr; gap: 7px; }
   .g4-topic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .g4-topic-card { padding: 12px; border-radius: 16px; }
   .g4-topic-card .g4-topic-icon { top: 10px; right: 10px; width: 40px; height: 40px; font-size: 1.2rem; }
