@@ -750,7 +750,7 @@
         '</header>' +
         '<section class="g4-topic-summary" aria-labelledby="g4-summary-title">' +
           '<h2 id="g4-summary-title" tabindex="-1">' +
-            escapeHtml(text("UNIT.09", { topic: topic.title })) + '</h2>' +
+            escapeHtml(text("UNIT.09", { topic: topic.title.replace(/[?؟]+$/, "") })) + '</h2>' +
           '<p>' + escapeHtml(topic.summary) + '</p>' +
           '<h3>' + escapeHtml(text("UNIT.10")) + '</h3>' +
           '<p>' + escapeHtml(topic.endQuestion) + '</p>' +
