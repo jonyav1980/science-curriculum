@@ -85,10 +85,12 @@
       "HOME.02", "HOME.03", "HOME.04", "HOME.05", "HOME.06", "HOME.07", "HOME.08",
       "HOME.09", "HOME.10", "HOME.11", "HOME.12", "HOME.13", "HOME.14", "HOME.15",
       "HOME.17", "HOME.18", "HOME.19", "HOME.20", "HOME.21", "HOME.22", "HOME.23",
-      "HOME.24", "FIND.01", "FIND.02", "FIND.03", "FIND.04", "FIND.05",
+      "HOME.25",
+      "FIND.01", "FIND.02", "FIND.03", "FIND.04", "FIND.05",
       "FIND.06", "FIND.07", "FIND.08", "UNIT.01", "UNIT.02", "UNIT.03", "UNIT.04",
       "UNIT.05", "UNIT.06", "UNIT.07", "UNIT.08", "UNIT.09", "UNIT.10", "UNIT.11",
       "UNIT.12", "UNIT.13", "UNIT.14", "UNIT.15", "UNIT.16", "UNIT.17", "UNIT.18",
+      "UNIT.21",
       "UNIT.19", "UNIT.20", "STEP.01", "STEP.02", "STEP.03", "STEP.04", "STEP.05",
       "STEP.06", "STEP.07", "STEP.08", "STEP.09", "STEP.10", "STEP.11", "STEP.12",
       "STEP.13", "STEP.14", "STEP.15", "STEP.16", "STEP.17", "STEP.18", "STEP.19",
@@ -399,14 +401,6 @@
       '" aria-label="' + escapeHtml(label) + '">' + percentage + '%</progress></section>';
   }
 
-  function getPreferenceSafely() {
-    try {
-      return localStorage.getItem(gradeKey) || "";
-    } catch (error) {
-      return "";
-    }
-  }
-
   function parseRoute(hash) {
     if (!hash || hash === "#" || hash === "#/g/4") return { type: "home" };
     if (hash === "#/g/6") return { type: "grade6" };
@@ -419,9 +413,7 @@
 
   function shouldStart() {
     const route = parseRoute(window.location.hash);
-    if (route.type === "grade6") return false;
-    if (route.type === "home" && getPreferenceSafely() === "6") return false;
-    return true;
+    return route.type !== "grade6";
   }
 
   function routeHash(route) {
@@ -533,8 +525,8 @@
       '<section class="g4-home g4-choice">' +
         '<div class="g4-hero"><span class="g4-hero-icon" aria-hidden="true">' + svgIcon("U01") + '</span>' +
           '<h1 id="g4-grade-choice-title" tabindex="-1">' + escapeHtml(text("HOME.02")) + '</h1>' +
-          '<p>' + escapeHtml(text("HOME.03")) + '</p></div>' +
-        overallProgress() +
+          '<p>' + escapeHtml(text("HOME.25")) + '</p></div>' +
+        renderLearningGuide() +
         '<div class="g4-grade-choice" role="group" aria-label="' + escapeHtml(text("HOME.04")) + '">' +
           '<h2>' + escapeHtml(text("HOME.04")) + '</h2>' +
             '<button id="g4-grade-choice-4" class="g4-grade-button g4-grade-four" type="button" data-grade-choice="4">' +
@@ -573,7 +565,7 @@
   }
 
   function renderLearningGuide() {
-    const steps = ["HOME.21", "HOME.22", "HOME.23"];
+    const steps = ["HOME.21", "HOME.22"];
     return '<aside class="g4-learning-guide" aria-labelledby="g4-learning-guide-title">' +
       '<header class="g4-learning-guide-header">' +
         '<span class="g4-learning-guide-icon" aria-hidden="true">🧭</span>' +
@@ -584,7 +576,7 @@
           (index + 1) + '</span><p>' + escapeHtml(text(key)) + '</p></li>';
       }).join("") + '</ol>' +
       '<p class="g4-learning-guide-note"><span aria-hidden="true">✨</span>' +
-        escapeHtml(text("HOME.24")) + '</p></aside>';
+        escapeHtml(text("HOME.23")) + '</p></aside>';
   }
 
   function renderTopicCards() {
@@ -689,7 +681,6 @@
             '</p>' : '') +
         '</div>' +
         overallProgress() +
-        renderLearningGuide() +
         '<div class="g4-home-toolbar">' +
           '<label for="grade4-search">' + escapeHtml(text("FIND.01")) + '</label>' +
           '<div class="g4-search-row"><input id="grade4-search" type="search" value="' +
@@ -749,7 +740,6 @@
         overallProgress() +
         '<header class="g4-topic-header">' +
           '<span class="g4-topic-icon" aria-hidden="true">' + svgIcon(topic.id) + '</span>' +
-          '<p class="g4-eyebrow">' + escapeHtml(text("UNIT.01")) + '</p>' +
           '<h1 id="g4-topic-title" tabindex="-1">' + escapeHtml(topic.title) + '</h1>' +
           '<p class="g4-topic-opening">' + escapeHtml(topic.opening) + '</p>' +
           '<p class="g4-topic-progress">' + escapeHtml(topicProgressText(topic.id)) +
@@ -758,9 +748,16 @@
           (optional.length ? '<p class="g4-enrichment-count">' +
             escapeHtml(text("UNIT.18", { done: optionalDone, total: optional.length })) + '</p>' : '') +
         '</header>' +
+        '<section class="g4-topic-summary" aria-labelledby="g4-summary-title">' +
+          '<h2 id="g4-summary-title" tabindex="-1">' +
+            escapeHtml(text("UNIT.09", { topic: topic.title })) + '</h2>' +
+          '<p>' + escapeHtml(topic.summary) + '</p>' +
+          '<h3>' + escapeHtml(text("UNIT.10")) + '</h3>' +
+          '<p>' + escapeHtml(topic.endQuestion) + '</p>' +
+        '</section>' +
         '<section class="g4-lesson-list g4-topic-subtopics" aria-labelledby="g4-base-lessons">' +
           '<div class="g4-section-heading"><h2 id="g4-base-lessons">' +
-            escapeHtml(text("UNIT.01")) + '</h2>' +
+            escapeHtml(text("UNIT.21")) + '</h2>' +
             '<span>' + escapeHtml(text("UNIT.02", { done: done, total: base.length })) + '</span></div>' +
           '<div class="g4-subtopic-grid">' + base.map(function (lesson, index) {
             return lessonRouteButton(lesson, index, base.length);
@@ -773,12 +770,6 @@
             '</span></div><div class="g4-subtopic-grid">' + optional.map(function (lesson, index) {
               return lessonRouteButton(lesson, index, optional.length);
             }).join("") + '</div></section>' : '') +
-        '<section class="g4-topic-summary" aria-labelledby="g4-summary-title">' +
-          '<h2 id="g4-summary-title" tabindex="-1">' + escapeHtml(text("UNIT.09")) + '</h2>' +
-          '<p>' + escapeHtml(topic.summary) + '</p>' +
-          '<h3>' + escapeHtml(text("UNIT.10")) + '</h3>' +
-          '<p>' + escapeHtml(topic.endQuestion) + '</p>' +
-        '</section>' +
         (allDone ? '<aside class="g4-topic-complete" role="status">' +
           '<strong>' + escapeHtml(text("UNIT.06")) + '</strong>' +
           '<p>' + escapeHtml(text("UNIT.16")) + '</p>' +
@@ -1133,7 +1124,8 @@
       return;
     }
     if (route.type === "home") {
-      renderHome();
+      if (!window.location.hash || window.location.hash === "#") renderGradeChoice();
+      else renderHome();
     } else if (route.type === "topic") {
       const topic = topicsById[route.topicId];
       if (!topic) {
@@ -1588,9 +1580,23 @@
   function handleBrandClick(event) {
     if (!active) return;
     event.preventDefault();
+    showGradeChoice();
+  }
+
+  function showGradeChoice() {
     searchQuery = "";
     selectedTopicId = "";
-    navigate({ type: "home" }, "push");
+    teacherView = false;
+    if (window.location.hash) {
+      history.pushState(null, "", window.location.pathname + window.location.search);
+    }
+    lastRenderedHash = window.location.hash;
+    if (!initialized) {
+      start();
+      return;
+    }
+    active = true;
+    renderGradeChoice();
   }
 
   function setSkipLink() {
@@ -1634,7 +1640,9 @@
     window.addEventListener("popstate", handleHistoryChange);
     window.addEventListener("hashchange", handleHistoryChange);
     const initialRoute = parseRoute(window.location.hash);
-    if (initialRoute.type === "home" && readSelectedGrade() === "4") {
+    if (initialRoute.type === "home" && (!window.location.hash || window.location.hash === "#")) {
+      renderGradeChoice();
+    } else if (initialRoute.type === "home" && readSelectedGrade() === "4") {
       history.replaceState(null, "", "#/g/4");
       lastRenderedHash = window.location.hash;
       renderHome();
@@ -1654,6 +1662,7 @@
     shouldStart: shouldStart,
     start: start,
     chooseGrade: chooseGrade,
-    switchToGrade6: switchToGrade6
+    switchToGrade6: switchToGrade6,
+    showGradeChoice: showGradeChoice
   };
 }());

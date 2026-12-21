@@ -11,13 +11,14 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = ROOT / "specs" / "input"
 OUTPUT = ROOT / "data" / "grade4-spec.js"
 EDITORIAL_OVERRIDES = {
-    "UNIT.09": "מה נלמד?",
+    "UNIT.09": "מה עושים ביחידת {topic}?",
+    "UNIT.21": "תתי־הנושאים",
     "HOME.19": "איך מתקדמים?",
     "HOME.20": "המטרה שלכם: לסיים את כל יחידות הלימוד!",
-    "HOME.21": "בוחרים יחידה שמעניינת אתכם.",
-    "HOME.22": "בכל יחידה יש כמה תתי־יחידות (שיעורים).",
-    "HOME.23": "בסוף כל תת־יחידה חובה ללחוץ על ״סיימתי את השיעור״ כדי לסמן שהשלמתם אותה.",
-    "HOME.24": "שיעורי העשרה הם לבחירה — אפשר להמשיך לחקור מעבר לשיעורי הבסיס.",
+    "HOME.21": "בכל יחידה יש כמה תתי־יחידות (שיעורים).",
+    "HOME.22": "בד׳: חובה ללחוץ ״סיימתי את השיעור״. בו׳: משלימים חידון ומאשרים סיום יחידה.",
+    "HOME.23": "שיעורי העשרה בכיתה ד׳ הם לבחירה.",
+    "HOME.25": "בחרו כיתה ונתחיל לחקור!",
 }
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 DOC_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"

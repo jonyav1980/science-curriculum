@@ -952,6 +952,10 @@
       brand.addEventListener("click", function (event) {
         if (window.SCIENCE_GRADE4_APP && window.SCIENCE_GRADE4_APP.shouldStart()) return;
         event.preventDefault();
+        if (window.SCIENCE_GRADE4_APP) {
+          window.SCIENCE_GRADE4_APP.showGradeChoice();
+          return;
+        }
         if (window.location.hash !== "#/g/6") {
           history.replaceState(null, "", "#/g/6");
         }
